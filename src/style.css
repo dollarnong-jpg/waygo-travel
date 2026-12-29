@@ -7,3 +7,22 @@
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .hero>[data-enter]{position:relative;z-index:2}.pin{z-index:3}.hero:has(.popover) .pin{visibility:hidden}
 @media(min-width:691px){.searchBox .calendar{max-width:96vw;max-height:75vh;overflow:auto}}
+.field.guests{flex:1.62;margin-right:16px;padding-left:19px}
+.field.guests>button{gap:8px}
+.field.guests b{font-size:clamp(14px,1.32vw,16px);white-space:normal;overflow:visible;line-height:1.4}
+.guestPop.popover{width:310px;max-height:min(76dvh,580px);overflow:auto;overscroll-behavior:contain;padding:19px 21px}
+.guestPop .guestCounter{margin:0 0 15px;font-weight:500}
+.guestCounter small,.kidAges small{display:block;font-size:12px;font-weight:400}
+.guestCounter output{min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.guestPop .guestCounter button:enabled:hover{background:#e3f1ff;color:var(--blue)}
+.guestPop .guestCounter button:disabled{cursor:default}
+.guestPop .kidAges{padding:13px 0 16px;margin-bottom:14px;border-block:1px solid var(--line)}
+.kidAges>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;max-height:184px;overflow:auto}
+.kidAges small{margin-bottom:9px}
+.guestPop .kidAges label{display:grid;gap:5px;font-size:13px}
+.kidAges select{width:100%;border:1px solid #dce1e7;background:#fff;border-radius:9px;padding:9px 5px;font-size:14px;color:#202733}
+.kidAges select:invalid{color:#687483}
+@media(max-width:1190px){.field.guests>button>svg:last-child{display:none}.field.guests{margin-right:10px;padding-left:12px}.field.guests b{font-size:14px}.field.guests>button{gap:6px}}
+@media(max-width:690px){.field.guests{margin:0;padding-left:12px}.guestPop .row button{height:39px;width:39px}.guestPop.popover{max-height:92dvh}.guestPop .kidAges select{font-size:16px}}
+@media(max-width:385px){.field.guests b{font-size:13px}}
+.guestPop .guestCounter svg{display:block}

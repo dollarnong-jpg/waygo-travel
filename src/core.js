@@ -1,3 +1,4 @@
+import {qunar,ages,flights,hotelSearch,travelers} from './search.js'
 import {city,iata} from './places.js'
 export const categories=['综合比价','机票','酒店','景点门票','攻略']
 export const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
@@ -14,30 +15,42 @@ export function directions(stops,place){
 }
 export function providers(t){
  const {from,to,start,end,people,rooms}=t, a=iata(from),b=iata(to),n=enc(city(to)?.en||to),cn=enc(to),h=enc(to+' 酒店'),x=enc(t.keyword||to+' 景点'),f=a&&b,google=s=>'https://www.google.com/search?q='+enc(s)
+ const kids=ages(t),infants=kids.filter(a=>a<2).length,children=kids.length-infants
+ const booking=kids.length?'&group_children='+kids.length+kids.map(age=>'&age='+age).join(''):''
+ const agoda=kids.length?'&children='+kids.length+'&childAges='+enc(kids.join(',')):''
+ const skyscanner=children?'&childrenv2='+enc(kids.filter(a=>a>=2).join('|')):''
+ const q=qunar(t,a,b)
  let groups=[[],[
- ['Google Flights','https://www.google.com/travel/flights?q='+enc('Flights from '+(a||from)+' to '+(b||to)+' on '+start+' returning '+end+' for '+people+' adults')+'&curr=CNY'],
+ ['去哪儿网',q[1]],
+ ['Google Flights',flights(t,a,b)],
  ['携程旅行',f?'https://flights.ctrip.com/online/list/round-'+a.toLowerCase()+'-'+b.toLowerCase()+'?depdate='+start+'_'+end+'&cabin=y_s_c_f&adult='+people:'https://flights.ctrip.com/'],
  ['Trip.com',f?'https://www.trip.com/flights/showfarefirst?triptype=rt&dcity='+a+'&acity='+b+'&ddate='+start+'&rdate='+end+'&quantity='+people+'&class=y&curr=CNY':'https://www.trip.com/flights/'],
- ['Skyscanner',f?'https://www.skyscanner.net/transport/flights/'+a.toLowerCase()+'/'+b.toLowerCase()+'/'+start.slice(2).replaceAll('-','')+'/'+end.slice(2).replaceAll('-','')+'/?adultsv2='+people:'https://www.skyscanner.net/'],
+ ['Skyscanner',f?'https://www.skyscanner.net/transport/flights/'+a.toLowerCase()+'/'+b.toLowerCase()+'/'+start.slice(2).replaceAll('-','')+'/'+end.slice(2).replaceAll('-','')+'/?adultsv2='+people+skyscanner:'https://www.skyscanner.net/'],
  ['KAYAK','https://www.kayak.com/flights/'+(f?a+'-'+b:enc(from)+'-'+cn)+'/'+start+'/'+end+'/'+people+'adults?sort=price_a']
  ],[
- ['Booking.com','https://www.booking.com/searchresults.zh-cn.html?ss='+cn+'&checkin='+start+'&checkout='+end+'&group_adults='+people+'&no_rooms='+rooms+'&selected_currency=CNY'],
- ['Agoda','https://www.agoda.com/zh-cn/search?textToSearch='+n+'&checkIn='+start+'&checkOut='+end+'&rooms='+rooms+'&adults='+people+'&currency=CNY'],
+ ['去哪儿网',q[2]],
+ ['Booking.com','https://www.booking.com/searchresults.zh-cn.html?ss='+cn+'&checkin='+start+'&checkout='+end+'&group_adults='+people+'&no_rooms='+rooms+'&selected_currency=CNY'+booking],
+ ['Agoda','https://www.agoda.com/zh-cn/search?textToSearch='+n+'&checkIn='+start+'&checkOut='+end+'&rooms='+rooms+'&adults='+people+'&currency=CNY'+agoda],
  ['Hotels.com','https://www.hotels.com/Hotel-Search?destination='+n+'&startDate='+start+'&endDate='+end+'&adults='+Array.from({length:rooms},(_,i)=>Math.floor(people/rooms)+(i<people%rooms?1:0)).join('%2C')],
- ['爱彼迎','https://www.airbnb.com/s/'+n+'/homes?checkin='+start+'&checkout='+end+'&adults='+people],
+ ['爱彼迎','https://www.airbnb.com/s/'+n+'/homes?checkin='+start+'&checkout='+end+'&adults='+people+(kids.length?'&children='+children+'&infants='+infants:'')],
  ['携程旅行','https://hotels.ctrip.com/hotels/list?cityname='+cn+'&checkin='+start+'&checkout='+end+'&adult='+people+'&room='+rooms],
  ['Trip.com','https://www.trip.com/hotels/list?cityName='+n+'&checkin='+start+'&checkout='+end+'&adult='+people+'&room='+rooms],
  ['美团','https://www.meituan.com/s/'+h+'/'],
- ['Google 酒店','https://www.google.com/travel/search?q='+h+'&checkin='+start+'&checkout='+end]
+ ['Google 酒店',hotelSearch(t,days(t)-1)]
  ],[
+ ['去哪儿网',q[3]],
+ ['Headout','https://www.headout.com/search/?q='+(t.keyword?enc(t.keyword):n)],
  ['Klook 客路','https://www.klook.com/zh-CN/search/result/?query='+x],
  ['携程旅行','https://you.ctrip.com/searchsite/sight/?query='+x],
  ['美团','https://www.meituan.com/s/'+x+'/'],
- ['Trip.com','https://www.trip.com/travel-guide/search/?keyword='+x],
+ ['Trip.com','https://www.trip.com/travel-guide/search/?keyword='+(t.keyword?enc(t.keyword):n)],
  ['GetYourGuide','https://www.getyourguide.com/s/?q='+(t.keyword?x:n)],
  ['Viator','https://www.viator.com/searchResults/all?text='+(t.keyword?x:n)]
  ],[
+ ['去哪儿网',q[4]],
  ['小红书','https://www.xiaohongshu.com/search_result?keyword='+cn+enc(' 旅行攻略')],
+ ['抖音','https://www.douyin.com/search/'+enc(to+' 旅游攻略')],
+ ['维基导游','https://zh.wikivoyage.org/zh-cn/'+cn],
  ['Instagram','https://www.instagram.com/explore/tags/'+enc((city(to)?.en||to).replace(/\s/g,'').toLowerCase())+'/'],
  ['Google Maps',mapLink(to+' 景点')],['Google 搜索',google(to+' '+days(t)+'天 自由行攻略')],
  ['马蜂窝','https://www.mafengwo.cn/search/q.php?q='+cn],['大众点评','https://www.dianping.com/search/keyword/1/0_'+cn]
@@ -94,7 +107,7 @@ export async function nearby(q,signal){
  if(!p)return []
  return (await wiki({generator:'geosearch',ggscoord:p.lat+'|'+p.lng,ggsradius:10000,ggslimit:50})).filter(v=>/寺|园|堂|宫|广场|博物|塔|湖|美术|公園|館|城堡|公园|神社|教堂|大桥|古城|山|市場|劇院|宫殿|花園|遺址|海灘|廣場|市場|海滩|剧院|大橋|美術/.test(v.name)).slice(0,20)
 }
-export function total(q,t){return q.price*({all:1,person:t.people,night:(days(t)-1)*t.rooms}[q.unit]||1)}
+export function total(q,t){return q.price*({all:1,person:travelers(t),adult:t.people,child:ages(t).length,night:(days(t)-1)*t.rooms}[q.unit]??1)}
 export const chosen=t=>t.offers.filter(q=>q.selected)
 export const cleanURL=str=>{try{let u=new URL(str);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}
-export const units={all:'全程总价',person:'每人',night:'每间每晚'}
+export const units={all:'全程总价',person:'每人同价',adult:'每位成人',child:'每名儿童',night:'每间每晚'}

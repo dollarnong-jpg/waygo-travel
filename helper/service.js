@@ -1,5 +1,5 @@
 importScripts("collect.js")
-const valid=['www.google.com','flights.ctrip.com','www.trip.com','www.skyscanner.net','www.kayak.com','www.booking.com','www.agoda.com','www.hotels.com','www.airbnb.com','hotels.ctrip.com','www.meituan.com','www.klook.com','you.ctrip.com','www.getyourguide.com','www.viator.com']
+const valid=['flight.qunar.com', 'touch.qunar.com', 'touch.piao.qunar.com', 'www.headout.com','www.google.com','flights.ctrip.com','www.trip.com','www.skyscanner.net','www.kayak.com','www.booking.com','www.agoda.com','www.hotels.com','www.airbnb.com','hotels.ctrip.com','www.meituan.com','www.klook.com','you.ctrip.com','www.getyourguide.com','www.viator.com']
 const store=chrome.storage.session
 function safe(p){
  try{const u=new URL(p.url);return [1,2,3].includes(p.kind)&&u.protocol==='https:'&&valid.includes(u.hostname)}catch{return false}
@@ -8,7 +8,7 @@ chrome.runtime.onMessage.addListener((msg,sender)=>{
  if(!sender.tab?.url?.startsWith('https://dollarnong-jpg.github.io/waygo-travel/')||!/^trip-\d+$/.test(msg.trip))return
  const record=p=>({source:sender.tab.id,trip:msg.trip,name:p.name,kind:p.kind,host:new URL(p.url).hostname})
  if(msg.type==='waygo-source'&&safe(msg.link))store.set({latest:record(msg.link)})
- if(msg.type==='waygo-open'&&Array.isArray(msg.links))launch(msg.links.slice(0,8).filter(safe),record)
+ if(msg.type==='waygo-open'&&Array.isArray(msg.links))launch(msg.links.slice(0,10).filter(safe),record)
 })
 async function launch(links,record){
  for(const p of links){

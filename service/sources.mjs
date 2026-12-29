@@ -1,0 +1,164 @@
+import {inventory} from "./inventory.mjs"
+import {discover} from './discover.mjs'
+import {ages,travelers} from '../src/search.js'
+import {iata} from '../src/places.js'
+import {activities,flightRows,hotels,price} from './extract.mjs'
+
+const fail=status=>({status,rows:[]})
+const result=rows=>rows.length?{status:'已返回',rows}:fail('未找到匹配项')
+const text=page=>page.locator('body').innerText({timeout:4000})
+const inputs=page=>page.locator('input:visible').evaluateAll(els=>els.map(e=>({value:e.value,label:e.ariaLabel||''})))
+function matchingDates(values,t){
+ return [t.start,t.end].every(date=>{
+  const [,month,day]=date.split('-').map(Number)
+  return values.some(({value})=>value.includes(date)||value.startsWith(month+'月'+day+'日'))
+ })
+}
+function blocked(url,body,status){
+ if(/captcha|\/sorry\/|challenge|verification/i.test(url)||/安全验证|完成验证|人机验证|验证您是|浏览器验证|please complete the verification|unusual traffic|verify you are human|whaleguard|checking your browser|访问验证|安全检查/i.test(body.slice(0,800)))return '需要平台验证'
+ if(status===401||/\/login|\/signin|passport\./i.test(url))return '需要登录'
+ if(status===403||status===429||status===432)return '平台限制访问'
+ if(status>=400)return '页面不可用'
+}
+async function searchFlights(page,t){
+ const from=iata(t.from),to=iata(t.to)
+ if(!from||!to)return fail('请使用城市或机场三字码')
+ const vals=await inputs(page)
+ if(!matchingDates(vals,t))return fail('日期未匹配')
+ const codes=[from,to]
+ if(!codes.every((c,i)=>vals[i]?.label.includes(c))){
+  for(const [i,code] of codes.entries()){
+   const field=page.locator('input:visible').nth(i)
+   if((await field.getAttribute('aria-label')||'').includes(code))continue
+   await field.click()
+   await page.waitForTimeout(800)
+   await page.keyboard.press('ControlOrMeta+a')
+   await page.keyboard.type(code,{delay:120})
+   const choice=page.locator('[role=option]:visible').filter({hasText:code}).first()
+   await choice.click({timeout:6500})
+   await page.waitForTimeout(400)
+  }
+  await page.getByRole('button',{name:/搜索航班|^搜索$|Search for flights/}).last().click()
+ }
+ await page.waitForFunction(()=>/¥[0-9]|未返回结果|没有找到航班/.test(document.body.innerText),null,{timeout:11000}).catch(()=>{})
+ await page.waitForTimeout(900)
+ const actual=await inputs(page)
+ if(!matchingDates(actual,t)||!codes.every((c,i)=>actual[i]?.label.includes(c)))return fail('航线或日期未匹配')
+ const body=await text(page)
+ if(/出了点问题|未返回结果/.test(body))return fail('平台未返回票价')
+ if(!body.includes('往返')||!body.includes('往返\n'+travelers(t)+'\n'))return fail('乘客人数待核对')
+ return result(flightRows(body))
+}
+async function googleHotels(page,t){
+ if(!matchingDates(await inputs(page),t))return fail('日期未匹配')
+ const count=page.locator('button[aria-label^="旅客人数"],[role=button][aria-label^="旅客人数"]').first()
+ if((await count.innerText()).trim()!==String(travelers(t)))return fail('入住人数未匹配')
+ if(ages(t).length){
+  await count.click()
+  const options=page.locator('[aria-label*="个儿童的年龄"] [role=option]:visible')
+  await options.nth(ages(t).length-1).waitFor({timeout:3200}).catch(()=>{})
+  const actual=await options.allTextContents()
+  await page.keyboard.press('Escape')
+  if(actual.length!==ages(t).length||actual.some((label,i)=>ages(t)[i]<2?!/0\s*-\s*1/.test(label):Number(label)!==ages(t)[i]))return fail('儿童年龄未匹配')
+ }
+ const quotes=await page.locator('a[aria-label][href*="/travel/hotels/entity/"]').evaluateAll(links=>links.flatMap(el=>{
+  const match=el.ariaLabel?.match(/^(.+?) - 价格 [¥￥]([\d,]+) 起/)
+  if(!match||!el.getClientRects().length)return []
+  const url=new URL(el.href)
+  for(const k of ['ved','ei','authuser','sa'])url.searchParams.delete(k)
+  return [{title:match[1],price:Number(match[2].replaceAll(',','')),currency:'CNY',basis:'每晚参考价',unit:'night',note:'核对房型与税费',url:url.href}]
+ }))
+ const rows=quotes.length?quotes.filter((q,i)=>q.price>0&&quotes.findIndex(r=>r.title===q.title)===i):hotels(await text(page))
+ if(t.rooms>1)for(const row of rows)row.note='单间展示价，需核对分房与总价'
+ return result(rows)
+}
+async function guide(page,p,t){
+ const selectors={
+  '抖音':'a[href*="/video/"],a[href*="/note/"]',
+  'Google Maps':'a[href*="/maps/place/"]','小红书':'a[href*="/explore/"]',
+  'Instagram':'a[href*="/p/"]','Google 搜索':'a:has(h3)',
+  '马蜂窝':'a[href*="/i/"]','大众点评':'a[href*="/shop/"]'
+ }
+ const list=await page.locator(selectors[p.name]).evaluateAll(els=>els.filter(a=>a.getClientRects().length&&!a.closest('[role=article]')?.innerText?.includes('赞助商')).slice(0,18).map(a=>({
+  title:(a.innerText||a.ariaLabel||a.querySelector('img')?.alt||'').trim().split('\n')[0].slice(0,90),
+  url:a.href
+ })))
+ return result(list.filter((a,i)=>a.title.length>1&&a.url.startsWith('https:')&&list.findIndex(b=>b.title===a.title)===i).slice(0,8))
+}
+// Only accept item-level prices in visible result cards. Skip crossed-out list prices.
+async function cards(page,p,t,body){
+ const selectors={
+  '去哪儿网':p.kind===1?'.b-airfly,.flight-item,.flight-list-item':'.hotel-item,.hotel-list-item,.b_hotel_book',
+  'Booking.com':'[data-testid="property-card"]','Agoda':'[data-selenium="hotel-item"]',
+  'Hotels.com':'[data-stid="lodging-card-responsive"]','爱彼迎':'[data-testid="card-container"]',
+  'Google Flights':'li','携程旅行':p.kind===1?'.flight-item':'.hotel-card,.list-card',
+  'Skyscanner':'[class*="FlightsTicket"]','KAYAK':'.nrc6','.':'article',
+  'Trip.com':'.flight-item,.hotel-card,.product-card,.gl-search-result-item',
+  '美团':'.list-item,.hotel-item','GetYourGuide':'[data-test-id*="activity-card"]',
+  'Klook 客路':'.activity-card,[class*="activity-card"]','Viator':'[data-automation="product-card"]'
+ }
+ if(p.kind===1&&p.name!=='去哪儿网'&&(!iata(t.from)||!iata(t.to)||!body.includes(iata(t.from))||!body.includes(iata(t.to))))return fail('未匹配航线')
+ const cards=await page.locator(selectors[p.name]||'article').evaluateAll(els=>els.filter(el=>el.getClientRects().length).slice(0,18).map(el=>{
+  const clone=el.cloneNode(true)
+  clone.querySelectorAll('del,s,[style*="line-through"],[aria-hidden=true]').forEach(e=>e.remove())
+  const title=el.querySelector('h2,h3,h4,[data-testid=title],[data-selenium=hotel-name],[itemprop=name]')?.innerText||el.innerText.split('\n')[0]
+  return {title,values:[...clone.querySelectorAll('[class*="price" i],[data-testid*="price" i],[data-selenium*="price" i],strong')].map(a=>a.textContent.trim()).filter(s=>s.length<35)}
+ }))
+ const rows=[]
+ for(const card of cards){
+  const value=card.values.map(price).find(Boolean)
+  if(!value||!card.title?.trim())continue
+  rows.push({...value,title:card.title.trim().slice(0,120),unit:'all',basis:'平台展示价',note:'需核对日期、人数及计价方式'})
+ }
+ return result(rows)
+}
+export async function lookup(page,p,t){
+ if(p.name==='Google Flights'&&process.env.WAYGO_SERPAPI_KEY){
+  const quotes=await inventory(t).catch(()=>[])
+  if(quotes.length)return result(quotes)
+ }
+ if(['Google Maps','维基导游'].includes(p.name))return discover(page,t,p)
+ const resp=await page.goto(p.url,{waitUntil:'domcontentloaded',timeout:18000})
+ if(resp?.status()>=400)return fail(blocked(page.url(),await text(page).catch(()=>''),resp.status()))
+ await page.waitForTimeout(p.kind===4?4300:2900)
+ const body=await text(page)
+ const problem=blocked(page.url(),body,resp?.status())
+ if(problem)return fail(problem)
+ if(p.name==='去哪儿网'){
+  if(new URL(page.url()).hostname==='www.qunar.com'||/页面不存在|页面可能不存在/.test(body))return fail('平台未开放结果页')
+  if(p.kind>=3){
+   await page.locator('.mp-sight-info a,.mp-sight-ticket-item a').first().waitFor({timeout:8000}).catch(()=>{})
+   const entries=await page.locator('.mp-sight-info a[href*="detail_"],.mp-sight-ticket-item a[href]').evaluateAll(links=>links.flatMap(a=>{
+    if(!a.getClientRects().length)return []
+    const card=a.closest('.mp-sight-ticket-item')
+    const visible=(card||a).innerText.trim()
+    const line=visible.split('\n').map(x=>x.trim()).find(x=>x&&/[a-zA-Z\u4e00-\u9fa5]/.test(x)&&!/^([\d.]+评论|随买随用|今日可用|明日可用|可订今日|可订明日|¥|￥)/.test(x))
+    const amount=visible.match(/[¥￥]\s*[\d,.]+/)
+    if(!line||!amount)return []
+    const url=new URL(a.href)
+    for(const k of [...url.searchParams.keys()])if(!['productId','spuId','id','sightId'].includes(k))url.searchParams.delete(k)
+    return [{title:line.slice(0,100),amount:amount[0],url:url.href,activity:!!card}]
+   }))
+   const rows=[]
+   for(const q of entries){
+    const value=price(q.amount)
+    if(!value||rows.some(v=>v.title===q.title&&v.price===value.price))continue
+    rows.push({title:q.title,...value,url:q.url,basis:q.activity?'活动起价':'相关产品起价',unit:'person',note:'平台列表价，可能是周边体验，请核对使用日期、票种和儿童条件'})
+   }
+   return result(p.kind===4?rows.filter(v=>v.basis==='活动起价').map(({title,url})=>({title,url})):rows)
+  }
+  const values=await inputs(page)
+  const visible=[body,...values.map(v=>v.value)].join(' ')
+  if(!visible.includes(t.to)||p.kind===1&&!visible.includes(t.from))return fail('目的地未匹配')
+  if(!matchingDates(values,t))return fail('日期未匹配')
+ }
+ if(p.name==='Google Flights')return searchFlights(page,t)
+ if(p.name==='Google 酒店')return googleHotels(page,t)
+ if(p.name==='Headout'){
+  await page.waitForFunction(()=>/Original price|Free cancellation|Mobile ticket|Extended validity/.test(document.body.innerText),null,{timeout:7500}).catch(()=>{})
+  return result(activities(await text(page)))
+ }
+ if(p.kind===4&&(!body.trim()||/登录后查看|登录后即可/.test(body)))return fail('需要登录或验证')
+ if(p.kind===4)return guide(page,p,t)
+ return cards(page,p,t,body)
+}

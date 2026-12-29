@@ -6,11 +6,14 @@ import 'react-day-picker/style.css'
 import {Search,Plane,BedDouble,Ticket,Compass,BookOpen,Globe,Heart,CalendarDays,MapPin,ArrowLeftRight,Users,ChevronDown,ChevronLeft,ChevronRight,ArrowUpRight,Plus,Minus,X,Check,Map,Trash2,BriefcaseBusiness,PlaneTakeoff,Navigation,ArrowLeft,Menu,ArrowRight} from 'lucide-react'
 import {cards,cities,extras,city,iata} from './places'
 import {iso,shift,asDate,days,categories,dateLabel,plan,nearby} from './core'
+import {upgrade} from './itinerary'
+import Guests from './Guests'
+import {sameSearch,validAges,party} from './search'
 import Workspace from './workspace'
 import './style.css'
 const tabs=[Compass,Plane,BedDouble,Ticket,BookOpen]
 const today=iso(new Date())
-const initial={from:'上海',to:'东京',start:shift(today,30),end:shift(today,34),people:2,rooms:1}
+const initial={from:'上海',to:'东京',start:shift(today,30),end:shift(today,34),people:2,rooms:1,childAges:[]}
 function useLocal(key,init){
  const [v,set]=useState(()=>{try{return JSON.parse(localStorage.getItem('waygo.'+key))??init}catch{return init}})
  useEffect(()=>{try{localStorage.setItem('waygo.'+key,JSON.stringify(v))}catch{alert('浏览器存储空间不足，请先导出攻略。')}},[v])
@@ -32,7 +35,7 @@ function SearchBox({value:v,setValue,run,compact=false,tab,setTab}){
  return <div className={'field '+k}><label><Icon/><span>{label}<input value={v[k]} maxLength={60} placeholder="城市名称" onFocus={e=>{pop(k);e.target.select()}} onClick={()=>pop(k)} onChange={e=>{change({[k]:e.target.value});pop(k)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(filtered.length===1)change({[k]:filtered[0]});close()}}}/></span></label>
  {open===k&&<div className="popover cities"><strong>{filtered.length===list.length?'热门城市':'匹配城市'}</strong><div>{filtered.slice(0,12).map(n=><button key={n} onClick={()=>{change({[k]:n});close()}}>{n}</button>)}</div><small>也可以直接输入其他城市名</small></div>}</div>
  }
- function submit(){let from=v.from.trim(),to=v.to.trim();if(!from||!to||from===to&&tab===1)return warn('请填写有效的出发地和目的地');if(v.start<today||days(v)<2)return warn('请重新选择出行日期');close();run({...v,from,to},tab)}
+ function submit(){if(!validAges(v)){pop('guests');return}let from=v.from.trim(),to=v.to.trim();if(!from||!to||from===to&&tab===1)return warn('请填写有效的出发地和目的地');if(v.start<today||days(v)<2)return warn('请重新选择出行日期');close();run({...v,from,to},tab)}
  return <div className={'searchBox '+(compact?'compact':'')} ref={ref}>
  {!compact&&<div className="tabs">{tabs.map((Icon,i)=><button className={tab===i?'active':''} key={i} onClick={()=>{setTab(i);close()}}><Icon size={20}/>{i===0?'自由行':categories[i]}</button>)}</div>}
  <div className="fields">
@@ -41,15 +44,14 @@ function SearchBox({value:v,setValue,run,compact=false,tab,setTab}){
  {location('to','目的地',MapPin)}
  <div className="field date"><button onClick={()=>pop(open==='date'?'':'date')}><CalendarDays/><span>出行日期<b>{dateLabel(v.start)} <em>–</em> {dateLabel(v.end)}</b></span></button>
  {open==='date'&&<div className="popover calendar"><Picker v={v} change={change} close={close}/></div>}</div>
- <div className="field guests"><button onClick={()=>pop(open==='guests'?'':'guests')}><Users/><span>出行人数<b>{v.people} 成人，{v.rooms} 间房</b></span><ChevronDown size={16}/></button>
- {open==='guests'&&<div className="popover guestPop">{[['people','成人',16],['rooms','房间',v.people]].map(([key,label,max])=><div className="row between" key={key}>{label}<div className="row"><button aria-label={'减少'+label} disabled={v[key]===1} onClick={()=>change({[key]:v[key]-1,...(key==='people'?{rooms:Math.min(v.rooms,v.people-1)}:{})})}><Minus size={16}/></button>{v[key]}<button aria-label={'增加'+label} disabled={v[key]>=max} onClick={()=>change({[key]:v[key]+1})}><Plus size={16}/></button></div></div>)}<button className="primary small" onClick={close}>确定</button></div>}</div>
+ <Guests {...{v,change,close}} open={open==='guests'} toggle={()=>pop(open==='guests'?'':'guests')}/>
  <button className="primary go" onClick={submit}><Search size={21} strokeWidth={2.3}/>{['搜索比价','查机票','查酒店','查门票','查攻略'][tab]}</button>
  </div>{error&&<div className="error">{error}</div>}</div>
 }
 function App(){
  const [trips,save]=useLocal('trips',[]),[favs,fav]=useLocal('favorites',[]),[money,setMoney]=useLocal('currency','CNY')
  const [page,route]=useState(location.hash.slice(1)||'home'),[popup,show]=useState(''),[v,setV]=useState(initial),[start,setStart]=useState(0),[tab,setTab]=useState(0),[workspaceTab,mode]=useState(0),[msg,toast]=useState(''),[rates,setRates]=useState({CNY:1}),[rateDate,setDate]=useState('')
- const active=trips.find(t=>t.id===page),top=useRef(),timer=useRef(),tripRef=useRef(trips);tripRef.current=trips
+ const current=trips.find(t=>t.id===page),active=current?upgrade(current):null,top=useRef(),timer=useRef(),tripRef=useRef(trips);tripRef.current=trips
  const notify=s=>{toast(s);clearTimeout(timer.current);timer.current=setTimeout(()=>toast(''),3200)}
  useEffect(()=>{function sync(){route(location.hash.slice(1)||'home');show('');window.scrollTo(0,0)}
  function outside(e){if(!top.current?.contains(e.target)||e.key==='Escape')show('')}
@@ -58,14 +60,15 @@ function App(){
  useEffect(()=>{if(!active&&popup!=='currency'&&money==='CNY')return;fetch('https://api.frankfurter.dev/v1/latest?base=CNY').then(r=>r.json()).then(data=>{if(data.rates){setRates({CNY:1,...data.rates});setDate(data.date)}}).catch(()=>{})},[!!active,popup==='currency'])
  const navigate=target=>{show('');location.hash=target;route(target);window.scrollTo(0,0)}
  const openTrip=(id,tab=0)=>{mode(tab);navigate(id)}
- function update(id,patch){save(prev=>prev.map(t=>t.id===id?{...t,...patch}:t))}
+ function update(id,patch){save(prev=>prev.map(t=>t.id===id?{...upgrade(t),...(typeof patch==='function'?patch(upgrade(t)):patch)}:t))}
  function run(values,tab=0){
- const existing=tripRef.current.find(t=>Object.keys(initial).every(k=>t[k]===values[k]))
+ if(!validAges(values)){notify('请先在出行人数中选择每名儿童的年龄');return}
+ const existing=tripRef.current.find(t=>sameSearch(t,values))
  if(existing){openTrip(existing.id,tab);return}
  const id='trip-'+Date.now(),pts=city(values.to)?.points||[]
- const trip={...values,id,offers:[],stops:plan(pts,days(values)),notes:'',pace:3,loading:!pts.length}
+ const trip=upgrade({...values,id,offers:[],stops:plan(pts,days(values)),notes:'',pace:3,loading:!pts.length})
  save(prev=>[trip,...prev]);openTrip(id,tab)
- if(!pts.length)nearby(values.to,AbortSignal.timeout(9500)).catch(()=>[]).then(points=>save(prev=>prev.map(t=>t.id===id?{...t,loading:false,...(!t.edited&&points.length?{stops:plan(points,days(t)),wiki:points}:{})}:t)))
+ if(!pts.length)nearby(values.to,AbortSignal.timeout(9500)).catch(()=>[]).then(points=>save(prev=>prev.map(t=>t.id===id?{...t,loading:false,...(!t.edited&&!t.discovered?.length&&points.length?{stops:plan(points,days(t)),wiki:points}:{})}:t)))
  }
  const isHome=page==='home',isFav=page==='saved',isGuide=page==='guides'
  const opts=[['home','探索'],['guides','旅行攻略'],['trips','我的行程']]
@@ -95,7 +98,7 @@ function App(){
  {isHome&&<button className="more" onClick={()=>navigate('guides')}>查看全部攻略 <ChevronRight size={16}/></button>}
  </section>}
  {page==='trips'&&<section className="wrap discover"><div className="row between sectionTitle"><h2>我的行程</h2><button className="primary small" onClick={()=>navigate('home')}><Plus size={16}/>新建行程</button></div>
- {!trips.length?<Empty text="搜索目的地后，行程和报价会保存在当前浏览器。" go={()=>navigate('home')}/>:<div className="tripList">{trips.map(t=><article key={t.id}><button className="row" onClick={()=>openTrip(t.id)}><img src={'./img/'+(city(t.to)?.img||'alps')+'.webp'} alt=""/><div><h3>{t.from} → {t.to}</h3><p>{t.start} 至 {t.end} · {t.people} 人 · {t.offers.length} 条报价</p></div></button><button aria-label="删除行程" onClick={()=>{if(confirm('删除这份行程及其全部报价？'))save(trips.filter(x=>x.id!==t.id))}}><Trash2 size={19}/></button></article>)}</div>}</section>}
+ {!trips.length?<Empty text="搜索目的地后，行程和报价会保存在当前浏览器。" go={()=>navigate('home')}/>:<div className="tripList">{trips.map(t=><article key={t.id}><button className="row" onClick={()=>openTrip(t.id)}><img src={'./img/'+(city(t.to)?.img||'alps')+'.webp'} alt=""/><div><h3>{t.from} → {t.to}</h3><p>{t.start} 至 {t.end} · {party(t)} · {t.offers.length} 条报价</p></div></button><button aria-label="删除行程" onClick={()=>{if(confirm('删除这份行程及其全部报价？'))save(trips.filter(x=>x.id!==t.id))}}><Trash2 size={19}/></button></article>)}</div>}</section>}
  {active?<Workspace key={page} {...{t:active,mode,tab:workspaceTab,patch:p=>update(active.id,p),currency,rates,rateDate,notify,run,SearchBox,navigate}}/>:(!isHome&&!isGuide&&!isFav&&page!=='trips')&&<Empty text="当前浏览器没有这份行程。" go={()=>navigate('home')}/>}
  </main>
  <footer><div className="wrap row between"><span>Waygo 远行</span><span>数据仅保存在本机浏览器 · 价格及预约以平台确认为准</span></div></footer>
