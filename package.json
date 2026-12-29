@@ -1,0 +1,19 @@
+{
+  "name": "waygo-travel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./ --outDir docs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "date-fns": "^4.4.0",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.577.0",
+    "react": "^19.3.1",
+    "react-day-picker": "^9.14.0",
+    "react-dom": "^19.3.1",
+    "vite": "^7.3.8"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Waygo 旅行查价助手",
+  "version": "1.0.0",
+  "description": "批量打开查价页面，只在批量打开的查询页提取可见报价供你核对，或传回手动选择的价格。",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "action": {
+    "default_title": "将选中的价格带回 Waygo"
+  },
+  "background": {
+    "service_worker": "service.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://dollarnong-jpg.github.io/waygo-travel/*"
+      ],
+      "js": [
+        "bridge.js"
+      ]
+    }
+  ],
+  "host_permissions": [
+    "https://www.google.com/*",
+    "https://flights.ctrip.com/*",
+    "https://www.trip.com/*",
+    "https://www.skyscanner.net/*",
+    "https://www.kayak.com/*",
+    "https://www.booking.com/*",
+    "https://www.agoda.com/*",
+    "https://www.hotels.com/*",
+    "https://www.airbnb.com/*",
+    "https://hotels.ctrip.com/*",
+    "https://www.meituan.com/*",
+    "https://www.klook.com/*",
+    "https://you.ctrip.com/*",
+    "https://www.getyourguide.com/*",
+    "https://www.viator.com/*"
+  ]
+}

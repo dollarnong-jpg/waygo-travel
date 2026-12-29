@@ -1,0 +1,100 @@
+import {city,iata} from './places.js'
+export const categories=['综合比价','机票','酒店','景点门票','攻略']
+export const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+export const asDate=d=>new Date(d+'T12:00:00')
+export function shift(s,n){let d=asDate(s);d.setDate(d.getDate()+n);return iso(d)}
+export const days=t=>1+Math.round((asDate(t.end)-asDate(t.start))/86400000)
+export const dateLabel=s=>asDate(s).toLocaleDateString('zh-CN',{month:'long',day:'numeric'})
+export const enc=encodeURIComponent
+export const mapLink=q=>'https://www.google.com/maps/search/?api=1&query='+enc(q)
+export function directions(stops,place){
+ const a=stops.map(s=>s.name+' '+place)
+ if(a.length<2)return mapLink(a[0]||place)
+ return 'https://www.google.com/maps/dir/?api=1&origin='+enc(a[0])+'&destination='+enc(a.at(-1))+(a.length>2?'&waypoints='+enc(a.slice(1,-1).join('|')):'')
+}
+export function providers(t){
+ const {from,to,start,end,people,rooms}=t, a=iata(from),b=iata(to),n=enc(city(to)?.en||to),cn=enc(to),h=enc(to+' 酒店'),x=enc(t.keyword||to+' 景点'),f=a&&b,google=s=>'https://www.google.com/search?q='+enc(s)
+ let groups=[[],[
+ ['Google Flights','https://www.google.com/travel/flights?q='+enc('Flights from '+(a||from)+' to '+(b||to)+' on '+start+' returning '+end+' for '+people+' adults')+'&curr=CNY'],
+ ['携程旅行',f?'https://flights.ctrip.com/online/list/round-'+a.toLowerCase()+'-'+b.toLowerCase()+'?depdate='+start+'_'+end+'&cabin=y_s_c_f&adult='+people:'https://flights.ctrip.com/'],
+ ['Trip.com',f?'https://www.trip.com/flights/showfarefirst?triptype=rt&dcity='+a+'&acity='+b+'&ddate='+start+'&rdate='+end+'&quantity='+people+'&class=y&curr=CNY':'https://www.trip.com/flights/'],
+ ['Skyscanner',f?'https://www.skyscanner.net/transport/flights/'+a.toLowerCase()+'/'+b.toLowerCase()+'/'+start.slice(2).replaceAll('-','')+'/'+end.slice(2).replaceAll('-','')+'/?adultsv2='+people:'https://www.skyscanner.net/'],
+ ['KAYAK','https://www.kayak.com/flights/'+(f?a+'-'+b:enc(from)+'-'+cn)+'/'+start+'/'+end+'/'+people+'adults?sort=price_a']
+ ],[
+ ['Booking.com','https://www.booking.com/searchresults.zh-cn.html?ss='+cn+'&checkin='+start+'&checkout='+end+'&group_adults='+people+'&no_rooms='+rooms+'&selected_currency=CNY'],
+ ['Agoda','https://www.agoda.com/zh-cn/search?textToSearch='+n+'&checkIn='+start+'&checkOut='+end+'&rooms='+rooms+'&adults='+people+'&currency=CNY'],
+ ['Hotels.com','https://www.hotels.com/Hotel-Search?destination='+n+'&startDate='+start+'&endDate='+end+'&adults='+Array.from({length:rooms},(_,i)=>Math.floor(people/rooms)+(i<people%rooms?1:0)).join('%2C')],
+ ['爱彼迎','https://www.airbnb.com/s/'+n+'/homes?checkin='+start+'&checkout='+end+'&adults='+people],
+ ['携程旅行','https://hotels.ctrip.com/hotels/list?cityname='+cn+'&checkin='+start+'&checkout='+end+'&adult='+people+'&room='+rooms],
+ ['Trip.com','https://www.trip.com/hotels/list?cityName='+n+'&checkin='+start+'&checkout='+end+'&adult='+people+'&room='+rooms],
+ ['美团','https://www.meituan.com/s/'+h+'/'],
+ ['Google 酒店','https://www.google.com/travel/search?q='+h+'&checkin='+start+'&checkout='+end]
+ ],[
+ ['Klook 客路','https://www.klook.com/zh-CN/search/result/?query='+x],
+ ['携程旅行','https://you.ctrip.com/searchsite/sight/?query='+x],
+ ['美团','https://www.meituan.com/s/'+x+'/'],
+ ['Trip.com','https://www.trip.com/travel-guide/search/?keyword='+x],
+ ['GetYourGuide','https://www.getyourguide.com/s/?q='+(t.keyword?x:n)],
+ ['Viator','https://www.viator.com/searchResults/all?text='+(t.keyword?x:n)]
+ ],[
+ ['小红书','https://www.xiaohongshu.com/search_result?keyword='+cn+enc(' 旅行攻略')],
+ ['Instagram','https://www.instagram.com/explore/tags/'+enc((city(to)?.en||to).replace(/\s/g,'').toLowerCase())+'/'],
+ ['Google Maps',mapLink(to+' 景点')],['Google 搜索',google(to+' '+days(t)+'天 自由行攻略')],
+ ['马蜂窝','https://www.mafengwo.cn/search/q.php?q='+cn],['大众点评','https://www.dianping.com/search/keyword/1/0_'+cn]
+ ]]
+ return groups.map((g,kind)=>g.map(([name,url])=>({kind,name,url})))
+}
+export const hasPos=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng)
+export function dist(a,b){
+ if(!hasPos(a)||!hasPos(b))return 0
+ const r=Math.PI/180,v=Math.sin((a.lat-b.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((a.lng-b.lng)*r/2)**2
+ return 12742*Math.asin(Math.sqrt(Math.min(1,v)))
+}
+export const length=arr=>arr.slice(1).reduce((n,p,i)=>n+dist(arr[i],p),0)
+export function optimize(points){
+ // Shortest open path for small daily groups. Keep unknown locations at the end.
+ let a=points.filter(hasPos), rest=points.filter(p=>!hasPos(p))
+ if(a.length<3)return [...a,...rest]
+ if(a.length>12){
+ let path=[a.shift()]
+ while(a.length){let p=path.at(-1);a.sort((x,y)=>dist(x,p)-dist(y,p));path.push(a.shift())}
+ return [...path,...rest]
+ }
+ const memo=new Map()
+ function walk(mask,last){
+ if(!mask)return {cost:0,seq:[]}
+ const key=mask*16+last
+ if(memo.has(key))return memo.get(key)
+ let best={cost:Infinity}
+ for(let i=0;i<a.length;i++)if(mask&(1<<i)){
+ let item=walk(mask^(1<<i),i),cost=item.cost+(last<0?0:dist(a[last],a[i]))
+ if(cost<best.cost)best={cost,seq:[a[i],...item.seq]}
+ }
+ memo.set(key,best);return best
+ }
+ return [...walk((1<<a.length)-1,-1).seq,...rest]
+}
+export function plan(pts,num,pace=3){
+ const left=pts.slice(0,num*pace)
+ return Array.from({length:num},(_,i)=>{
+ const count=Math.ceil(left.length/(num-i))
+ if(!count)return []
+ const first=left.shift()
+ left.sort((a,b)=>dist(first,a)-dist(first,b))
+ return optimize([first,...left.splice(0,count-1)])
+ })
+}
+export async function nearby(q,signal){
+ const wiki=async params=>{
+ const res=await fetch('https://zh.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',origin:'*',prop:'coordinates',...params}),{signal})
+ if(!res.ok)throw Error()
+ return Object.values((await res.json()).query?.pages||{}).filter(p=>p.coordinates?.[0]).map(p=>({name:p.title,lat:p.coordinates[0].lat,lng:p.coordinates[0].lon}))
+ }
+ const [p]=await wiki({titles:q,redirects:1,converttitles:1})
+ if(!p)return []
+ return (await wiki({generator:'geosearch',ggscoord:p.lat+'|'+p.lng,ggsradius:10000,ggslimit:50})).filter(v=>/寺|园|堂|宫|广场|博物|塔|湖|美术|公園|館|城堡|公园|神社|教堂|大桥|古城|山|市場|劇院|宫殿|花園|遺址|海灘|廣場|市場|海滩|剧院|大橋|美術/.test(v.name)).slice(0,20)
+}
+export function total(q,t){return q.price*({all:1,person:t.people,night:(days(t)-1)*t.rooms}[q.unit]||1)}
+export const chosen=t=>t.offers.filter(q=>q.selected)
+export const cleanURL=str=>{try{let u=new URL(str);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}
+export const units={all:'全程总价',person:'每人',night:'每间每晚'}
