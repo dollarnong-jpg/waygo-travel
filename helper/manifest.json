@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Waygo 旅行查价助手",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "批量打开查价页面，只在批量打开的查询页提取可见报价供你核对，或传回手动选择的价格。",
   "permissions": [
     "activeTab",

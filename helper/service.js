@@ -40,13 +40,13 @@ chrome.action.onClicked.addListener(async tab=>{
 chrome.tabs.onUpdated.addListener(async (id,change,tab)=>{
  if(change.status!=='complete'||!tab.url)return
  const key=String(id),info=(await store.get(key))[key]
- if(!info||info.collected||new URL(tab.url).hostname!==info.host||/account|checkout|login|payment|profile/i.test(tab.url))return
+ if(!info||info.collected||new URL(tab.url).hostname!==info.host||/captcha|account|checkout|login|payment|profile/i.test(new URL(tab.url).pathname))return
  await store.set({[key]:{...info,collected:true}})
  try{
- for(const delay of [2200,4800,6500]){
+ for(const delay of [2800,5200,8500]){
  await new Promise(resolve=>setTimeout(resolve,delay))
  const now=await chrome.tabs.get(id)
- if(tab.url!==now.url)return
+ if(!now.url||new URL(now.url).hostname!==info.host||/captcha|account|checkout|login|payment|profile/i.test(new URL(now.url).pathname))return
  const [{result}]=await chrome.scripting.executeScript({target:{tabId:id},func:collectOffers})
  if(result.length){
  await chrome.tabs.sendMessage(info.source,{type:'waygo-results',trip:info.trip,kind:info.kind,name:info.name,rows:result})
