@@ -20,4 +20,7 @@ export const cities=data.map(([name,en,country,img,code,theme,tip,pts])=>({name,
 export const cards=cities.filter(c=>c.img && c.img!=='alps')
 export const extras={广州:'CAN',深圳:'SZX',成都:'CTU',重庆:'CKG',杭州:'HGH',南京:'NKG',香港:'HKG',澳门:'MFM',台北:'TPE',昆明:'KMG',南宁:'NNG',西安:'XIY',武汉:'WUH',厦门:'XMN',长沙:'CSX',天津:'TSN',三亚:'SYX',大理:'DLU',丽江:'LJG',青岛:'TAO',大阪:'OSA',新加坡:'SIN',吉隆坡:'KUL',清迈:'CNX',普吉岛:'HKT',首尔:'SEL',济州岛:'CJU',伦敦:'LON',罗马:'ROM',悉尼:'SYD',洛杉矶:'LAX',苏黎世:'ZRH',伊斯坦布尔:'IST',巴塞罗那:'BCN',马尔代夫:'MLE',札幌:'SPK',胡志明市:'SGN',河内:'HAN',岘港:'DAD',旧金山:'SFO',温哥华:'YVR',奥克兰:'AKL',马德里:'MAD',雅典:'ATH',慕尼黑:'MUC',柏林:'BER',里斯本:'LIS',布拉格:'PRG',多伦多:'YTO',布达佩斯:'BUD'}
 export const city=n=>cities.find(c=>[c.name,c.en.toLowerCase()].includes(n.toLowerCase().trim()))
-export const iata=n=>city(n)?.code||extras[n]||(/^[a-z]{3}$/i.test(n)?n.toUpperCase():'')
+export function iata(n){
+ const clean=n.trim().replace(/市$/,'')
+ return city(clean)?.code||(Object.hasOwn(extras,clean)?extras[clean]:'')||(/^[a-z]{3}$/i.test(clean)?clean.toUpperCase():'')
+}

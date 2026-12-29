@@ -78,3 +78,38 @@ test('真实列表提取排除折前价和异常数值',()=>{
  assert.equal(activities('Osaka Castle Tickets\nOriginal price\nHK$100\nHK$90')[0].price,90)
  assert.equal(hotels('城市 · 100 个结果\n湖景酒店\n超值特惠\n¥314\n湖景酒店（4 星级酒店）的设施。')[0].title,'湖景酒店')
 })
+
+import {pairs} from './airports.js'
+import {googleResult,evaluateCards,matchesDate} from '../service/flightCheck.mjs'
+import {parseRoute} from '../service/routes.mjs'
+import {resultPage} from '../service/verify.mjs'
+test('城市同时匹配两座机场，机场单查不扩大范围',()=>{
+ assert.deepEqual(pairs({...t,from:'南宁市',to:'东京'}),[['NNG','HND'],['NNG','NRT']])
+ assert.deepEqual(pairs({...t,from:'nng',to:'NRT'}),[['NNG','NRT']])
+ assert.deepEqual(pairs({...t,to:'未知目的地'}),[])
+})
+test('误读不同日期、机场或人数的机票时拒绝报价',()=>{
+ const trip={...t,from:'南宁',people:2}
+ const fields=['南宁 NNG','东京 HND','12月30日周四','1月3日周一'].map(value=>({value,label:''}))
+ const body='往返\n2\n经济舱\n08:30\n16:35\n测试航空 7 小时 NNG–HND 经停 1 次\n¥1,234'
+ const read=(input=fields,s=body)=>googleResult(trip,input,s).rows
+ assert.equal(read()[0].price,1234)
+ assert.equal(read(fields,body.replace('往返\n2','往返\n1')).length,0)
+ assert.equal(read(fields,body.replace('NNG–HND','NNG–KIX')).length,0)
+ assert.equal(read([...fields.slice(0,3),{value:'1月4日'}]).length,0)
+ assert.equal(matchesDate('2026-12-30','2027-12-30'),false)
+ assert.equal(matchesDate('12月31日','2027-12-03'),false)
+ assert.equal(evaluateCards(trip,'HND NNG 2027-12-30 2028-01-03 往返 2 成人',[]).status,'平台航线方向不符')
+})
+test('直飞与中转只返回对应方向的参考时长，不能当作机票',()=>{
+ const s='NNG\nHND\nflights from NNG to HND\nvia Guangzhou\n 5h 05\nvia Shanghai\n 6h 20'
+ assert.deepEqual(parseRoute(s,'NNG','HND').options[0],{via:'广州',minutes:305})
+ assert.equal(parseRoute(s,'HND','NNG'),undefined)
+ const direct='Direct flights from Nanning to Guangzhou\nNNG\nCAN\nFlight time 1 hour and 25 minutes\nNNG to CAN'
+ assert.equal(parseRoute(direct,'NNG','CAN').options[0].minutes,85)
+})
+test('原站验证只允许回到同一平台航班页后读取',()=>{
+ const src='https://www.trip.com/flights/showfarefirst'
+ assert.ok(resultPage(src+'?test=ok',src))
+ for(const u of ['https://verify.trip.com/flights/test','https://www.trip.com/account','https://www.trip.com/flights/payment','https://www.trip.com/hotels/'])assert.ok(!resultPage(u,src))
+})

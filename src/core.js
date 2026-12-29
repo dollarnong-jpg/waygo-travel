@@ -1,4 +1,5 @@
 import {qunar,ages,flights,hotelSearch,travelers} from './search.js'
+import {pairs,routeURL} from './airports.js'
 import {city,iata} from './places.js'
 export const categories=['综合比价','机票','酒店','景点门票','攻略']
 export const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
@@ -26,7 +27,8 @@ export function providers(t){
  ['携程旅行',f?'https://flights.ctrip.com/online/list/round-'+a.toLowerCase()+'-'+b.toLowerCase()+'?depdate='+start+'_'+end+'&cabin=y_s_c_f&adult='+people:'https://flights.ctrip.com/'],
  ['Trip.com',f?'https://www.trip.com/flights/showfarefirst?triptype=rt&dcity='+a+'&acity='+b+'&ddate='+start+'&rdate='+end+'&quantity='+people+'&class=y&curr=CNY':'https://www.trip.com/flights/'],
  ['Skyscanner',f?'https://www.skyscanner.net/transport/flights/'+a.toLowerCase()+'/'+b.toLowerCase()+'/'+start.slice(2).replaceAll('-','')+'/'+end.slice(2).replaceAll('-','')+'/?adultsv2='+people+skyscanner:'https://www.skyscanner.net/'],
- ['KAYAK','https://www.kayak.com/flights/'+(f?a+'-'+b:enc(from)+'-'+cn)+'/'+start+'/'+end+'/'+people+'adults?sort=price_a']
+ ['KAYAK','https://www.kayak.com/flights/'+(f?a+'-'+b:enc(from)+'-'+cn)+'/'+start+'/'+end+'/'+people+'adults?sort=price_a'],
+ ['FlightConnections',pairs(t).length?routeURL(...pairs(t)[0]):'https://www.flightconnections.com/']
  ],[
  ['去哪儿网',q[2]],
  ['Booking.com','https://www.booking.com/searchresults.zh-cn.html?ss='+cn+'&checkin='+start+'&checkout='+end+'&group_adults='+people+'&no_rooms='+rooms+'&selected_currency=CNY'+booking],

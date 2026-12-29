@@ -1,3 +1,4 @@
+import FlightRoutes from './FlightRoutes'
 import React,{useState,useEffect,useRef} from 'react'
 import {ArrowLeft,ArrowUpRight,ChevronDown,ChevronUp,Check,CirclePlus,Download,Edit3,MapPin,Plus,Printer,Route,Trash2,X,Navigation,SlidersHorizontal,ClipboardList,RefreshCw,Globe,CalendarDays,ExternalLink} from 'lucide-react'
 import {ages,criteria,party,travelers} from './search'
@@ -114,6 +115,7 @@ function Report({t,fmt}){
  <h3>预算与预约</h3><p>已选项目合计　<strong>{selected.length?fmt(totalSelected):'待补充'}</strong>　已预约 {selected.filter(q=>q.booked).length} / {selected.length} 项</p>
  {[1,2,3].map(k=><section key={k}><h4>{categories[k]}</h4>{selected.filter(q=>q.kind===k).map(q=><p key={q.id}>{q.date} · {q.title}　{fmt(total(q,t))}　{q.booked?'已预约':'待预约'}　{q.url?<a href={q.url}>{q.name} ↗</a>:q.name}<br/>{q.memo}</p>)}{!selected.some(q=>q.kind===k)&&<p>尚未选择 · <a href={providers(t)[k][k===3?0:1].url}>去查询 ↗</a></p>}</section>)}
  <MarketReport t={t}/>
+ {t.flightRoutes?.length>0&&<FlightRoutes t={t} routes={t.flightRoutes} report/>}
  <h3>每日行程</h3><p>{city(t.to)?.tip}</p>
  {t.stops.map((pts,i)=><section key={i}><h4>D{i+1}　{shift(t.start,i)}　<a href={directions(pts,t.to)}>地图导航 ↗</a></h4><p>{pts.map(p=>p.name).join(' → ')||'自由活动'}</p>{routeDay(t,i).steps.map((s,j)=><div key={j} className="reportStep">{s.transfer&&<p>转场建议　{s.transfer} <a href={directions(pts.slice(j-1,j+1),t.to)}>分段导航 ↗</a></p>}<p><strong>{s.range}　{s.name}</strong>　约 {s.minutes} 分钟</p><p>{s.activity} {s.experience&&<a href={cleanURL(s.experience.url)}>{s.experience.name} · {s.experience.title} ↗　</a>}{s.source&&<a href={cleanURL(s.source[1])}>{s.source[0]} ↗</a>}</p></div>)}<p>{routeDay(t,i).note}</p>{selected.filter(q=>q.date===shift(t.start,i)).map(q=><p key={q.id}>{q.booked?'已预约':'待预约'} · {q.title} {q.memo}</p>)}</section>)}
  {t.notes&&<><h3>旅行备忘</h3><p>{t.notes}</p></>}

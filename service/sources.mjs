@@ -1,8 +1,10 @@
+import {routeGuide} from './routes.mjs'
+import {googleWithFallback,readFlight} from './flightCheck.mjs'
 import {inventory} from "./inventory.mjs"
 import {discover} from './discover.mjs'
 import {ages,travelers} from '../src/search.js'
 import {iata} from '../src/places.js'
-import {activities,flightRows,hotels,price} from './extract.mjs'
+import {activities,hotels,price} from './extract.mjs'
 
 const fail=status=>({status,rows:[]})
 const result=rows=>rows.length?{status:'已返回',rows}:fail('未找到匹配项')
@@ -14,40 +16,11 @@ function matchingDates(values,t){
   return values.some(({value})=>value.includes(date)||value.startsWith(month+'月'+day+'日'))
  })
 }
-function blocked(url,body,status){
- if(/captcha|\/sorry\/|challenge|verification/i.test(url)||/安全验证|完成验证|人机验证|验证您是|浏览器验证|please complete the verification|unusual traffic|verify you are human|whaleguard|checking your browser|访问验证|安全检查/i.test(body.slice(0,800)))return '需要平台验证'
+export function blocked(url,body,status){
+ if(/captcha|verify\.|\/sorry\/|challenge|verification/i.test(url)||/异常流量|安全验证|完成验证|人机验证|验证您是|浏览器验证|please complete the verification|unusual traffic|verify you are human|whaleguard|checking your browser|访问验证|安全检查/i.test(body.slice(0,800)))return '需要平台验证'
  if(status===401||/\/login|\/signin|passport\./i.test(url))return '需要登录'
  if(status===403||status===429||status===432)return '平台限制访问'
  if(status>=400)return '页面不可用'
-}
-async function searchFlights(page,t){
- const from=iata(t.from),to=iata(t.to)
- if(!from||!to)return fail('请使用城市或机场三字码')
- const vals=await inputs(page)
- if(!matchingDates(vals,t))return fail('日期未匹配')
- const codes=[from,to]
- if(!codes.every((c,i)=>vals[i]?.label.includes(c))){
-  for(const [i,code] of codes.entries()){
-   const field=page.locator('input:visible').nth(i)
-   if((await field.getAttribute('aria-label')||'').includes(code))continue
-   await field.click()
-   await page.waitForTimeout(800)
-   await page.keyboard.press('ControlOrMeta+a')
-   await page.keyboard.type(code,{delay:120})
-   const choice=page.locator('[role=option]:visible').filter({hasText:code}).first()
-   await choice.click({timeout:6500})
-   await page.waitForTimeout(400)
-  }
-  await page.getByRole('button',{name:/搜索航班|^搜索$|Search for flights/}).last().click()
- }
- await page.waitForFunction(()=>/¥[0-9]|未返回结果|没有找到航班/.test(document.body.innerText),null,{timeout:11000}).catch(()=>{})
- await page.waitForTimeout(900)
- const actual=await inputs(page)
- if(!matchingDates(actual,t)||!codes.every((c,i)=>actual[i]?.label.includes(c)))return fail('航线或日期未匹配')
- const body=await text(page)
- if(/出了点问题|未返回结果/.test(body))return fail('平台未返回票价')
- if(!body.includes('往返')||!body.includes('往返\n'+travelers(t)+'\n'))return fail('乘客人数待核对')
- return result(flightRows(body))
 }
 async function googleHotels(page,t){
  if(!matchingDates(await inputs(page),t))return fail('日期未匹配')
@@ -113,17 +86,30 @@ async function cards(page,p,t,body){
  return result(rows)
 }
 export async function lookup(page,p,t){
+ if(p.name==='FlightConnections')return routeGuide(page,t)
  if(p.name==='Google Flights'&&process.env.WAYGO_SERPAPI_KEY){
   const quotes=await inventory(t).catch(()=>[])
   if(quotes.length)return result(quotes)
  }
  if(['Google Maps','维基导游'].includes(p.name))return discover(page,t,p)
- const resp=await page.goto(p.url,{waitUntil:'domcontentloaded',timeout:18000})
+ const resp=await page.goto(p.url,{waitUntil:'domcontentloaded',timeout:p.kind===1?13000:18000}).catch(async err=>{
+  if(p.kind!==1||err.name!=='TimeoutError')throw err
+  if(page.url().startsWith('https:')&&await page.locator('body').isVisible())return null
+  return page.goto(p.url,{waitUntil:'commit',timeout:7000})
+ })
  if(resp?.status()>=400)return fail(blocked(page.url(),await text(page).catch(()=>''),resp.status()))
  await page.waitForTimeout(p.kind===4?4300:2900)
  const body=await text(page)
  const problem=blocked(page.url(),body,resp?.status())
  if(problem)return fail(problem)
+ if(p.kind===1){
+  if(p.name==='Google Flights')return googleWithFallback(page,t)
+  if(p.name==='去哪儿网'){
+   const fields=await inputs(page)
+   if(fields.slice(0,4).every(v=>!v.value))return fail('原站搜索框为空，需重新选择机场')
+  }
+  return readFlight(page,p,t)
+ }
  if(p.name==='去哪儿网'){
   if(new URL(page.url()).hostname==='www.qunar.com'||/页面不存在|页面可能不存在/.test(body))return fail('平台未开放结果页')
   if(p.kind>=3){
@@ -152,7 +138,6 @@ export async function lookup(page,p,t){
   if(!visible.includes(t.to)||p.kind===1&&!visible.includes(t.from))return fail('目的地未匹配')
   if(!matchingDates(values,t))return fail('日期未匹配')
  }
- if(p.name==='Google Flights')return searchFlights(page,t)
  if(p.name==='Google 酒店')return googleHotels(page,t)
  if(p.name==='Headout'){
   await page.waitForFunction(()=>/Original price|Free cancellation|Mobile ticket|Extended validity/.test(document.body.innerText),null,{timeout:7500}).catch(()=>{})

@@ -37,3 +37,11 @@
 .report section:has(.reportStep){break-inside:auto}
 @media(max-width:1200px){.mapSide{position:static;grid-row:1}.mapSide .map{min-height:208px;height:210px}.dayOutline{display:none}}
 .ideaLink{font-size:13px;display:block;line-height:1.65;color:#1361a7;border-left:2px solid #bad7f6;padding:4px 9px;margin:10px 0;overflow-wrap:anywhere}
+.airOptions{margin:14px 0 12px;padding:16px 18px;background:#f5f8fc;border-radius:15px;line-height:1.65;font-size:14px}
+.airOptions section{padding:10px 0;border-top:1px solid #dce5ef}
+.airOptions section p{margin:4px 0;font-size:13px;color:#44576e;line-height:1.85}
+.airOptions a,.sourceLine button{color:#066acd;font-size:13px}
+.sourceLine button:disabled{color:#8190a2}
+.sourceLine .status{flex:1;text-align:right;overflow-wrap:anywhere}
+.sourceLine button{flex-shrink:0}
+@media(max-width:600px){.airOptions{padding:14px}.sourceLine{flex-wrap:wrap;gap:6px}.sourceLine .status{min-width:92px}.sourceLine button{min-height:34px}}
