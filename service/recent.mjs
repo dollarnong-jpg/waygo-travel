@@ -5,7 +5,7 @@ import {criteria} from '../src/search.js'
 const file=new URL('../.flight-history.local',import.meta.url)
 const records=new Map()
 const ttl=24*3600*1000
-const key=(p,t)=>createHash('sha256').update(JSON.stringify([p.name,criteria(t)])).digest('hex')
+const key=(p,t)=>createHash('sha256').update(JSON.stringify([p.kind===2?'hotel:'+p.name:p.name,criteria(t)])).digest('hex')
 let saving=Promise.resolve()
 function save(){
  const next=JSON.stringify([...records])
@@ -26,7 +26,12 @@ export function history(p,t){
  return records.get(key(p,t))
 }
 export function remember(p,t,r){
- if(p.kind!==1||!r.rows?.length||r.at<Date.now()-ttl)return
+ if(!r.rows?.length||r.at<Date.now()-ttl)return
+ if(p.kind===2){
+  const rows=r.rows.filter(q=>q.seller&&q.via==='Google 酒店')
+  if(!rows.length)return
+  r={...r,rows}
+ }else if(p.kind!==1)return
  const k=key(p,t)
  records.delete(k)
  records.set(k,{at:r.at,rows:r.rows})

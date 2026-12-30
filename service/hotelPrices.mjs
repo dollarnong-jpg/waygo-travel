@@ -17,7 +17,7 @@ export function sellerPrices(hotel,links){
   const name=lines.includes('官方网站')?'酒店官网':seller
   const prev=offers.get(name)
   if(prev&&(!prev.ad||ad))continue
-  const detail=lines.find(l=>/免费取消|位成人|位房客/.test(l))?.slice(0,60)||''
+  const detail=lines.flatMap(l=>l.split('·')).map(l=>l.trim()).find(l=>/^\d+ 位(?:成人|房客)/.test(l))?.slice(0,60)||''
   offers.set(name,{...hotel,price,seller:name,ad,detail,via:'Google 酒店',note:[name,'经 Google 酒店查询',ad?'推广展示':'',detail,'核对房型、儿童入住及税费'].filter(Boolean).join(' · ')})
  }
  return [...offers.values()]

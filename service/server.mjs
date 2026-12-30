@@ -109,7 +109,7 @@ async function handle(req,res){
  list.sort((a,b)=>order(a.name)-order(b.name))
  res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'})
  res.flushHeaders()
- if(data.kind===1)for(const p of list){
+ if([1,2].includes(data.kind))for(const p of list){
   const previous=history(p,t)
   if(previous)res.write(JSON.stringify({...p,preview:true,previous,rows:[]})+'\n')
  }

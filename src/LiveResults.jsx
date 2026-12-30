@@ -59,7 +59,10 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
    query(t,kind,generation>0,ctrl.signal,item=>{
     if(item.kind!==kind||!sources.some(s=>s.name===item.name)||ctrl.signal.aborted)return
     if(!item.preview)set(prev=>({...prev,[item.name]:item}))
-    if(kind===1&&item.name==='FlightConnections'){
+    if(kind===2&&item.preview){
+     const list=item.previous.rows.map(q=>({...q,name:q.seller,at:item.previous.at,url:cleanURL(q.url||item.url),basis:'历史每晚价，未复核'}))
+     patch(current=>({market:{...current.market,2:{...current.market?.[2],[item.name]:list}}}))
+    }else if(kind===1&&item.name==='FlightConnections'){
      if(item.routes?.length)patch({flightRoutes:item.routes,routeAt:item.at})
     }else if(kind===1&&!item.rows.length&&item.previous?.rows.length){
      const list=item.previous.rows.map(row=>({...row,name:item.name,url:cleanURL(row.url||item.url),at:item.previous.at,basis:'历史'+row.basis+'，未复核'}))
