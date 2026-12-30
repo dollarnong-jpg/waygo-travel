@@ -26,3 +26,17 @@
 @media(max-width:690px){.field.guests{margin:0;padding-left:12px}.guestPop .row button{height:39px;width:39px}.guestPop.popover{max-height:92dvh}.guestPop .kidAges select{font-size:16px}}
 @media(max-width:385px){.field.guests b{font-size:13px}}
 .guestPop .guestCounter svg{display:block}
+
+.field .fieldCode{margin-left:7px;color:var(--blue);font-size:11px;font-weight:600;letter-spacing:.04em}
+.pickerPlaces{width:342px;text-align:left}
+.pickerPlaces header,.pickerPlaces section button,.pickerPlaces .placeLink{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pickerPlaces header button{display:grid;place-items:center;background:none;padding:5px}
+.pickerPlaces section{max-height:226px;overflow:auto;margin:6px 0 10px;overscroll-behavior:contain}
+.pickerPlaces section button{width:100%;text-align:left;background:none;padding:10px 7px;font-size:14px;overflow-wrap:anywhere}
+.pickerPlaces section button:hover{background:var(--soft)}
+.pickerPlaces section em{white-space:nowrap;font-size:12px;color:var(--blue)}
+.pickerPlaces small{font-size:12px;color:var(--muted);display:block;line-height:1.5}
+.pickerPlaces .placeLink{font-size:13px;padding:8px 0;justify-content:flex-start;background:none;color:var(--blue)}
+.pickerPlaces input.airportFilter,.pickerPlaces input.mobilePlace{border:1px solid var(--line);font-size:15px;padding:10px;border-radius:10px;margin:6px 0}
+.pickerPlaces input.mobilePlace{display:none}
+@media(max-width:690px){.pickerPlaces input.mobilePlace{display:block}.pickerPlaces section{max-height:31dvh}}

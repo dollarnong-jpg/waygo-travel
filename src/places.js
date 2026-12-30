@@ -1,3 +1,4 @@
+import {airportInfo,nearbyAirports} from './geography.js'
 // 每个坐标仅用于行程排序，出行时以地图导航为准
 const data=[
 ['京都','Kyoto','日本','kyoto','KIX','古寺与街巷','清晨从清水寺沿坡道走进二年坂，傍晚到鸭川看晚霞。岚山和伏见稻荷分开安排，少走回头路。','清水寺 34.9949 135.785|二年坂 34.9981 135.7819|八坂神社 35.0036 135.7785|祇园花见小路 35.003 135.775|锦市场 35.005 135.765|二条城 35.0142 135.748|金阁寺 35.0394 135.729|岚山竹林 35.017 135.671|渡月桥 35.0128 135.678|伏见稻荷大社 34.967 135.773|京都站 34.9858 135.7588|京都塔 34.9875 135.759'],
@@ -18,9 +19,15 @@ const data=[
 ]
 export const cities=data.map(([name,en,country,img,code,theme,tip,pts])=>({name,en,country,img,code,theme,tip,points:pts.split('|').map(v=>{let [name,a,b]=v.split(' ');return {name,lat:+a,lng:+b}})}))
 export const cards=cities.filter(c=>c.img && c.img!=='alps')
-export const extras={广州:'CAN',深圳:'SZX',成都:'CTU',重庆:'CKG',杭州:'HGH',南京:'NKG',香港:'HKG',澳门:'MFM',台北:'TPE',昆明:'KMG',南宁:'NNG',西安:'XIY',武汉:'WUH',厦门:'XMN',长沙:'CSX',天津:'TSN',三亚:'SYX',大理:'DLU',丽江:'LJG',青岛:'TAO',大阪:'OSA',新加坡:'SIN',吉隆坡:'KUL',清迈:'CNX',普吉岛:'HKT',首尔:'SEL',济州岛:'CJU',伦敦:'LON',罗马:'ROM',悉尼:'SYD',洛杉矶:'LAX',苏黎世:'ZRH',伊斯坦布尔:'IST',巴塞罗那:'BCN',马尔代夫:'MLE',札幌:'SPK',胡志明市:'SGN',河内:'HAN',岘港:'DAD',旧金山:'SFO',温哥华:'YVR',奥克兰:'AKL',马德里:'MAD',雅典:'ATH',慕尼黑:'MUC',柏林:'BER',里斯本:'LIS',布拉格:'PRG',多伦多:'YTO',布达佩斯:'BUD'}
+export const extras={广州:'CAN',深圳:'SZX',成都:'CTU',重庆:'CKG',杭州:'HGH',南京:'NKG',香港:'HKG',澳门:'MFM',台北:'TPE',昆明:'KMG',南宁:'NNG',西安:'XIY',武汉:'WUH',厦门:'XMN',长沙:'CSX',天津:'TSN',三亚:'SYX',大理:'DLU',丽江:'LJG',青岛:'TAO',大阪:'OSA',新加坡:'SIN',吉隆坡:'KUL',清迈:'CNX',普吉岛:'HKT',首尔:'SEL',济州岛:'CJU',伦敦:'LON',罗马:'ROM',悉尼:'SYD',洛杉矶:'LAX',苏黎世:'ZRH',伊斯坦布尔:'IST',巴塞罗那:'BCN',马尔代夫:'MLE',札幌:'SPK',胡志明市:'SGN',河内:'HAN',岘港:'DAD',旧金山:'SFO',温哥华:'YVR',奥克兰:'AKL',马德里:'MAD',雅典:'ATH',慕尼黑:'MUC',柏林:'BER',里斯本:'LIS',布拉格:'PRG',多伦多:'YTO',布达佩斯:'BUD',科隆:'CGN',法兰克福:'FRA',圣保罗:'GRU',雷克雅未克:'KEF',雷克雅维克:'KEF'}
 export const city=n=>cities.find(c=>[c.name,c.en.toLowerCase()].includes(n.toLowerCase().trim()))
+const metroCodes=new Set(['TYO','OSA','BJS','SEL','PAR','LON','NYC','ROM','YTO','SPK'])
 export function iata(n){
- const clean=n.trim().replace(/市$/,'')
- return city(clean)?.code||(Object.hasOwn(extras,clean)?extras[clean]:'')||(/^[a-z]{3}$/i.test(clean)?clean.toUpperCase():'')
+ const clean=n.trim(),base=clean.replace(/市$/,''),code=clean.toUpperCase()
+ if(airportInfo(code)||metroCodes.has(code))return code
+ for(const name of [clean,base]){
+  const known=city(name)?.code||(Object.hasOwn(extras,name)?extras[name]:'')
+  if(known)return known
+ }
+ return nearbyAirports(clean)[0]?.code||nearbyAirports(base)[0]?.code||''
 }

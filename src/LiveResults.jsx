@@ -1,4 +1,5 @@
 import {flightTitle} from './airports'
+import {withMeals} from './meals'
 import HotelOffers from './HotelOffers'
 import FlightRoutes from './FlightRoutes'
 import React,{useEffect,useState,useRef} from 'react'
@@ -83,15 +84,30 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
      const points=item.rows.filter(hasPos).map(q=>({name:q.title,lat:q.lat,lng:q.lng,category:q.category,info:q.info,url:cleanURL(q.url),source:item.name}))
      patch(current=>{
       const discovered=combine({...current,wiki:[]},points)
-      const existing=current.stops.flat().length
+      const existing=current.stops.flat().filter(p=>!p.meal).length
       const auto=!current.edited&&!current.routeVersion&&(!existing||discovered.length>existing&&existing<days(current)*current.pace)
-      return {discovered,loading:false,...(auto?{stops:plan(discovered,days(current),current.pace)}:{})}
+      return {discovered,loading:false,...(auto?{stops:withMeals(plan(discovered,days(current),current.pace),current.stops)}:{})}
      })
     }
    }).then(()=>{if(!ctrl.signal.aborted)stage('done')}).catch(()=>{if(!ctrl.signal.aborted)stage('offline')})
   },keyword?850:80)
   return()=>{ctrl.abort();clearTimeout(timer)}
  },[t.id,generation,keyword,kind])
+ useEffect(()=>{
+  if(phase!=='offline')return
+  let disposed=false
+  async function reconnect(){
+   if(document.hidden||disposed)return
+   try{
+    const r=await fetch(address+'/health',{signal:AbortSignal.timeout(2500)})
+    if((await r.json()).service==='waygo'&&!disposed)refresh(g=>g+1)
+   }catch{}
+  }
+  const timer=setInterval(reconnect,15000)
+  window.addEventListener('online',reconnect)
+  document.addEventListener('visibilitychange',reconnect)
+  return ()=>{disposed=true;clearInterval(timer);window.removeEventListener('online',reconnect);document.removeEventListener('visibilitychange',reconnect)}
+ },[phase])
  if(tab&&tab!==kind)return null
  const ready=Object.values(state)
  const items=ready.flatMap(p=>p.rows.map(q=>({...q,name:q.seller||p.name,kind,url:cleanURL(q.url||p.url),at:p.at})))
@@ -105,7 +121,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
  const lastHotels=kind===2&&!hotelSellers.size?Object.values(t.market?.[2]||{}).flat().filter(q=>q.seller&&q.at>Date.now()-86400000):[]
  const data=state.FlightConnections
  const last=Math.max(...ready.map(q=>q.at))
- const note=kind===1?(iata(t.from)||t.from)+' ⇄ '+(iata(t.to)||t.to):kind===2?days(t)-1+' 晚 · '+t.rooms+' 间房':t.to
+ const note=kind===1?(t.fromCode||iata(t.from)||t.from)+' ⇄ '+(t.toCode||iata(t.to)||t.to):kind===2?days(t)-1+' 晚 · '+t.rooms+' 间房':t.to
  function select(q){
   if(kind===4){
    if(t.stops.flat().some(s=>s.name===q.title))return notify('该地点已在行程中')
@@ -124,7 +140,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
   {kind===3&&<input className="ticketInput" maxLength={70} aria-label="搜索景点" placeholder="搜索具体景点，留空查看当地热门体验" value={keyword} onChange={e=>patch({keyword:e.target.value})}/>}
   <div className="activity row" aria-live="polite">
    {pending?<LoaderCircle className="rotate" size={16}/>:<Globe size={16}/>}
-   {offline?'本机查询服务未连接':kind===1?(pending?'查价中 ':'已查询 ')+fares.length+(pending?' / '+(sources.length-1):'')+' 家 · '+(items.length?items.length+(items.some(q=>q.direction)?' 条单程报价':' 条往返报价'):history.length?'上次查到 '+history.length+' 条':pending?'等待票价':'暂未返回票价')+(last>0?' · '+clock(last):''):(pending?'查询中 '+ready.length+' / '+sources.length+' 家':'已查询 '+ready.length+' 家')+(kind===2?' · '+hotelSellers.size+' 个已识别卖家':'')+' · '+items.length+' 条结果'+(last>0?' · '+clock(last):'')}
+   {offline?'本机查价服务未连接，恢复后将自动重试':kind===1?(pending?'查价中 ':'已查询 ')+fares.length+(pending?' / '+(sources.length-1):'')+' 家 · '+(items.length?items.length+(items.some(q=>q.direction)?' 条单程报价':' 条往返报价'):history.length?'上次查到 '+history.length+' 条':pending?'等待票价':'暂未返回票价')+(last>0?' · '+clock(last):''):(pending?'查询中 '+ready.length+' / '+sources.length+' 家':'已查询 '+ready.length+' 家')+(kind===2?' · '+hotelSellers.size+' 个已识别卖家':'')+' · '+items.length+' 条结果'+(last>0?' · '+clock(last):'')}
   </div>
   {kind===2&&pending&&<p className="liveNote">正在逐家查询，并核对部分酒店的商家明细。平台进度可在下方展开查看。</p>}
   {kind===1&&pending&&!items.length&&<p className="liveNote">正在核对机场、往返日期及人数。各平台独立返回结果。</p>}

@@ -4,7 +4,9 @@ import {DayPicker} from 'react-day-picker'
 import {zhCN} from 'react-day-picker/locale'
 import 'react-day-picker/style.css'
 import {Search,Plane,BedDouble,Ticket,Compass,BookOpen,Globe,Heart,CalendarDays,MapPin,ArrowLeftRight,Users,ChevronDown,ChevronLeft,ChevronRight,ArrowUpRight,Plus,Minus,X,Check,Map,Trash2,BriefcaseBusiness,PlaneTakeoff,Navigation,ArrowLeft,Menu,ArrowRight} from 'lucide-react'
-import {cards,cities,extras,city,iata} from './places'
+import {cards,cities,city} from './places'
+import {withMeals} from './meals'
+import Location from './Location'
 import {iso,shift,asDate,days,categories,dateLabel,plan,nearby} from './core'
 import {upgrade} from './itinerary'
 import Guests from './Guests'
@@ -29,18 +31,14 @@ function SearchBox({value:v,setValue,run,compact=false,tab,setTab}){
  const close=()=>pop('')
  useEffect(()=>{function outside(e){if(!ref.current?.contains(e.target)||e.key==='Escape')close()}document.addEventListener('pointerdown',outside);document.addEventListener('keydown',outside);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',outside)}},[])
  function location(k,label,Icon){
- let list=[...new Set([...(k==='from'?['上海','北京','广州','深圳','成都','香港']:['东京','巴黎','京都','曼谷','巴厘岛','新加坡']),...cities.map(c=>c.name),...Object.keys(extras)])]
- let filtered=list.filter(n=>(n+(city(n)?.en||'')+iata(n)).toLowerCase().includes(v[k].trim().toLowerCase()))
- if(!v[k].trim()||list.includes(v[k]))filtered=list
- return <div className={'field '+k}><label><Icon/><span>{label}<input value={v[k]} maxLength={60} placeholder="城市名称" onFocus={e=>{pop(k);e.target.select()}} onClick={()=>pop(k)} onChange={e=>{change({[k]:e.target.value});pop(k)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(filtered.length===1)change({[k]:filtered[0]});close()}}}/></span></label>
- {open===k&&<div className="popover cities"><strong>{filtered.length===list.length?'热门城市':'匹配城市'}</strong><div>{filtered.slice(0,12).map(n=><button key={n} onClick={()=>{change({[k]:n});close()}}>{n}</button>)}</div><small>也可以直接输入其他城市名</small></div>}</div>
+  return <Location field={k} {...{label,Icon,v,change,open,pop,close}}/>
  }
  function submit(){if(!validAges(v)){pop('guests');return}let from=v.from.trim(),to=v.to.trim();if(!from||!to||from===to&&tab===1)return warn('请填写有效的出发地和目的地');if(v.start<today||days(v)<2)return warn('请重新选择出行日期');close();run({...v,from,to},tab)}
  return <div className={'searchBox '+(compact?'compact':'')} ref={ref}>
  {!compact&&<div className="tabs">{tabs.map((Icon,i)=><button className={tab===i?'active':''} key={i} onClick={()=>{setTab(i);close()}}><Icon size={20}/>{i===0?'自由行':categories[i]}</button>)}</div>}
  <div className="fields">
  {location('from','出发地',PlaneTakeoff)}
- <button className="swap" aria-label="交换出发地和目的地" onClick={()=>{change({from:v.to,to:v.from});close()}}><ArrowLeftRight size={16}/></button>
+ <button className="swap" aria-label="交换出发地和目的地" onClick={()=>{change({from:v.to,to:v.from,fromCode:v.toCode,toCode:v.fromCode});close()}}><ArrowLeftRight size={16}/></button>
  {location('to','目的地',MapPin)}
  <div className="field date"><button onClick={()=>pop(open==='date'?'':'date')}><CalendarDays/><span>出行日期<b>{dateLabel(v.start)} <em>–</em> {dateLabel(v.end)}</b></span></button>
  {open==='date'&&<div className="popover calendar"><Picker v={v} change={change} close={close}/></div>}</div>
@@ -50,7 +48,8 @@ function SearchBox({value:v,setValue,run,compact=false,tab,setTab}){
 }
 function App(){
  const [trips,save]=useLocal('trips',[]),[favs,fav]=useLocal('favorites',[]),[money,setMoney]=useLocal('currency','CNY')
- const [page,route]=useState(location.hash.slice(1)||'home'),[popup,show]=useState(''),[v,setV]=useState(initial),[start,setStart]=useState(0),[tab,setTab]=useState(0),[workspaceTab,mode]=useState(0),[msg,toast]=useState(''),[rates,setRates]=useState({CNY:1}),[rateDate,setDate]=useState('')
+ const [defaults,setDefaults]=useLocal('searchDefaults',{})
+ const [page,route]=useState(location.hash.slice(1)||'home'),[popup,show]=useState(''),[v,setV]=useState(()=>({...initial,...defaults,to:defaults.from===initial.to?'':initial.to})),[start,setStart]=useState(0),[tab,setTab]=useState(0),[workspaceTab,mode]=useState(0),[msg,toast]=useState(''),[rates,setRates]=useState({CNY:1}),[rateDate,setDate]=useState('')
  const current=trips.find(t=>t.id===page),active=current?upgrade(current):null,top=useRef(),timer=useRef(),tripRef=useRef(trips);tripRef.current=trips
  const notify=s=>{toast(s);clearTimeout(timer.current);timer.current=setTimeout(()=>toast(''),3200)}
  useEffect(()=>{function sync(){route(location.hash.slice(1)||'home');show('');window.scrollTo(0,0)}
@@ -63,12 +62,15 @@ function App(){
  function update(id,patch){save(prev=>prev.map(t=>t.id===id?{...upgrade(t),...(typeof patch==='function'?patch(upgrade(t)):patch)}:t))}
  function run(values,tab=0){
  if(!validAges(values)){notify('请先在出行人数中选择每名儿童的年龄');return}
+ const {from,fromCode,people,rooms,childAges}=values
+ setDefaults({from,fromCode,people,rooms,childAges})
+ setV(values)
  const existing=tripRef.current.find(t=>sameSearch(t,values))
  if(existing){openTrip(existing.id,tab);return}
  const id='trip-'+Date.now(),pts=city(values.to)?.points||[]
  const trip=upgrade({...values,id,offers:[],stops:plan(pts,days(values)),notes:'',pace:3,loading:!pts.length})
  save(prev=>[trip,...prev]);openTrip(id,tab)
- if(!pts.length)nearby(values.to,AbortSignal.timeout(9500)).catch(()=>[]).then(points=>save(prev=>prev.map(t=>t.id===id?{...t,loading:false,...(!t.edited&&!t.discovered?.length&&points.length?{stops:plan(points,days(t)),wiki:points}:{})}:t)))
+ if(!pts.length)nearby(values.to,AbortSignal.timeout(9500)).catch(()=>[]).then(points=>save(prev=>prev.map(t=>t.id===id?{...t,loading:false,...(!t.edited&&!t.discovered?.length&&points.length?{stops:withMeals(plan(points,days(t)),t.stops),wiki:points}:{})}:t)))
  }
  const isHome=page==='home',isFav=page==='saved',isGuide=page==='guides'
  const opts=[['home','探索'],['guides','旅行攻略'],['trips','我的行程']]
@@ -87,12 +89,12 @@ function App(){
  <main id="content" tabIndex={-1}>
  {isHome&&<section className="hero"><div data-enter><h1>下一站，去哪里？</h1><p>比价机票、酒店和门票，规划你的专属旅程</p>
  <SearchBox {...{value:v,setValue:setV,run,tab,setTab}}/></div>
- <button className="pin" onClick={()=>run({...v,to:'因特拉肯'},4)}><MapPin size={15}/>瑞士 · 布里恩茨湖</button></section>}
+ <button className="pin" onClick={()=>run({...v,to:'因特拉肯',toCode:undefined},4)}><MapPin size={15}/>瑞士 · 布里恩茨湖</button></section>}
  {(isHome||isGuide||isFav)&&<section className="wrap discover">
  <div className="row between sectionTitle"><h2>{isHome?'热门目的地':isGuide?'旅行攻略':'我的收藏'}</h2>
  {isHome?<div className="row arrows"><button onClick={()=>setStart((start+cards.length-4)%cards.length)} aria-label="上一组"><ChevronLeft/></button><button onClick={()=>setStart((start+4)%cards.length)} aria-label="下一组"><ChevronRight/></button></div>:<button className="link" onClick={()=>navigate('home')}>返回探索 <ArrowRight size={17}/></button>}</div>
  {isGuide&&<p className="intro">选择目的地，查看每日路线和预约建议。可在行程中修改出行日期。</p>}
- <div className="cards">{shown.map(c=><article key={c.name} className="card"><button className="picture" onClick={()=>run({...v,to:c.name,from:v.from===c.name?'上海':v.from},isGuide?4:0)}><img src={'./img/'+c.img+'.webp'} alt={c.name}/><div className="photoText"><b>{c.name}</b><span>{c.country} · {c.en}</span></div></button>
+ <div className="cards">{shown.map(c=><article key={c.name} className="card"><button className="picture" onClick={()=>run({...v,to:c.name,toCode:undefined,fromCode:v.from===c.name?undefined:v.fromCode,from:v.from===c.name?'上海':v.from},isGuide?4:0)}><img src={'./img/'+c.img+'.webp'} alt={c.name}/><div className="photoText"><b>{c.name}</b><span>{c.country} · {c.en}</span></div></button>
  <button aria-label={'收藏'+c.name} aria-pressed={favs.includes(c.name)} onClick={()=>toggle(c)} className="like"><Heart size={19} fill={favs.includes(c.name)?'#ff405a':'none'}/></button></article>)}</div>
  {!shown.length&&<Empty text="点击目的地右上角的爱心，把想去的地方收藏在这里。" go={()=>navigate('home')}/>}
  {isHome&&<button className="more" onClick={()=>navigate('guides')}>查看全部攻略 <ChevronRight size={16}/></button>}

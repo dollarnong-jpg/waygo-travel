@@ -16,7 +16,7 @@ function Leg({label,leg,a,b}){
 }
 export default function FlightRoutes({t,routes,report=false}){
  const options=pairs(t)
- if(!options.length)return <p className="liveNote">未识别机场。点「修改搜索」，将出发地和目的地改为机场三字码后重查。</p>
+ if(!options.length)return <p className="liveNote">暂未匹配到不同的出发和到达机场。点「修改搜索」，在城市下方单独选择机场，酒店与景点仍按原城市查询。</p>
  return <div className="airOptions">
   <strong>往返航线参考</strong>
   <p className="liveNote">FlightConnections · 仅列部分航线，飞行时长不含转机等待。请在原站确认当日班次、联程行李和票价。</p>

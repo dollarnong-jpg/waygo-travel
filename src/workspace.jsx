@@ -5,6 +5,8 @@ import {ArrowLeft,ArrowUpRight,ChevronDown,ChevronUp,Check,CirclePlus,Download,E
 import {ages,criteria,party,travelers} from './search'
 import {city} from './places'
 import {routeDay,catalog as allPlaces} from './itinerary'
+import Dining,{useDining,DiningReport} from './Dining'
+import {withMeals} from './meals'
 import LiveResults from './LiveResults'
 import {categories,days,providers,total,chosen,units,cleanURL,hasPos,plan,optimize,length,directions,mapLink,shift,dateLabel} from './core'
 import 'leaflet/dist/leaflet.css'
@@ -74,7 +76,7 @@ function Planner({t,patch,notify,findTickets}){
  function reorder(i,k){const a=[...pts];a.splice(i+k,0,a.splice(i,1)[0]);update(a)}
  function move(i,d){const stops=t.stops.map(a=>[...a]);stops[d].push(...stops[day].splice(i,1));patch({stops,edited:true})}
  return <section className="box planner">
- <div className="row between wrapline"><h3>每日路线</h3>{catalog.length>0&&<label>每日景点上限 <select value={t.pace} onChange={e=>{if(t.edited&&!confirm('按景点库重新规划，将替换手动调整的路线，是否继续？'))return;const pace=+e.target.value;patch({pace,stops:plan(catalog,days(t),pace),edited:false});setDay(0)}}>{[2,3,4,5].map(p=><option key={p}>{p}</option>)}</select></label>}</div>
+ <div className="row between wrapline"><h3>每日路线</h3>{catalog.length>0&&<label>每日景点上限 <select value={t.pace} onChange={e=>{if(t.edited&&!confirm('按景点库重新规划，将替换手动调整的路线，是否继续？'))return;const pace=+e.target.value;patch({pace,stops:withMeals(plan(catalog,days(t),pace),t.stops),edited:false});setDay(0)}}>{[2,3,4,5].map(p=><option key={p}>{p}</option>)}</select></label>}</div>
  <p className="muted">{city(t.to)?.tip||(t.discovered?.length?'按景点位置分组，可在下方调整游览顺序和日期。':t.loading?'正在通过维基百科查找周边景点…':t.wiki?'候选景点来自中文维基百科，请出发前核对。':'可从地图查找景点后手动添加，填写坐标即可参与距离排序。')}</p>
  <div className="dayTabs">{t.stops.map((_,i)=><button key={i} className={day===i?'on':''} onClick={()=>setDay(i)}>D{i+1} · {dateLabel(shift(t.start,i))}</button>)}</div>
  <div className="dayHead"><h4>{info.title}</h4><small>以下为建议当地时间，出发前请核对营业及预约时段。{info.note}</small></div>
@@ -87,7 +89,7 @@ function Planner({t,patch,notify,findTickets}){
    {step.experience&&<a className="ideaLink" target="_blank" rel="noreferrer" href={cleanURL(step.experience.url)}>{step.experience.name} · {step.experience.title} ↗</a>}
    <div className="row wrapline refs">
     {step.source&&<a href={cleanURL(step.source[1])} target="_blank" rel="noreferrer">{step.source[0]} ↗</a>}
-    <button onClick={()=>findTickets(step.name)}>查活动与门票</button>
+    {!step.meal&&<button onClick={()=>findTickets(step.name)}>查活动与门票</button>}
    </div>
   </div>
  </div>)}
@@ -109,12 +111,13 @@ function MarketReport({t}){
  return rows.length?<><h3>自动查价记录</h3><p>各平台最近返回的部分候选项目，仅供比较，未选用的项目不计入预算。</p>
  {rows.map((r,i)=><p key={i}>{categories[r.kind]} · <a href={cleanURL(r.url)}>{r.name} ↗</a>{r.via&&'（经 '+r.via+(r.ad?' · 推广':'')+'）'} · {r.kind===1?flightTitle(r.title):r.title} · {r.price} {r.currency}（{r.basis}） · {new Date(r.at).toLocaleString('zh-CN')}</p>)}</>:null
 }
-function Report({t,fmt}){
+function Report({t,fmt,dining}){
  const selected=chosen(t),totalSelected=selected.reduce((v,q)=>v+total(q,t),0)
  return <article className="report">
  <h2>{t.to} · {days(t)} 天旅行攻略</h2><p>{t.from} → {t.to}　{t.start} 至 {t.end}　{party(t)} · {t.rooms} 间房 · {days(t)-1} 晚</p>
  <h3>预算与预约</h3><p>已选项目合计　<strong>{selected.length?fmt(totalSelected):'待补充'}</strong>　已预约 {selected.filter(q=>q.booked).length} / {selected.length} 项</p>
  {[1,2,3].map(k=><section key={k}><h4>{categories[k]}</h4>{selected.filter(q=>q.kind===k).map(q=><p key={q.id}>{q.date} · {q.title}　{fmt(total(q,t))}　{q.booked?'已预约':'待预约'}　{q.url?<a href={q.url}>{q.name} ↗</a>:q.name}<br/>{q.memo}</p>)}{!selected.some(q=>q.kind===k)&&<p>尚未选择 · <a href={providers(t)[k][k===3?0:1].url}>去查询 ↗</a></p>}</section>)}
+ <DiningReport {...{t,dining}}/>
  <MarketReport t={t}/>
  {t.flightRoutes?.length>0&&<FlightRoutes t={t} routes={t.flightRoutes} report/>}
  <h3>每日行程</h3><p>{city(t.to)?.tip}</p>
@@ -154,14 +157,16 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  function setOffer(q,p){patch({offers:t.offers.map(o=>o.id===q.id?{...o,...p}:o)})}
  function search(v,k){change(false);run(criteria(v),k)}
  function findTickets(keyword){patch({keyword});mode(3);window.scrollTo(0,0)}
- const compare=tab!==4
+ const dining=useDining(t)
+ const compare=tab<4
  return <div className="workspace"><div className="wrap">
  <button className="back" onClick={()=>navigate('home')}><ArrowLeft size={17}/>返回探索</button>
  <div className="row between wrapline summary"><div><h1>{t.from} → {t.to}</h1><p>{t.start} 至 {t.end}　{days(t)} 天 {days(t)-1} 晚　{party(t)} · {t.rooms} 间房</p></div><div className="row"><button className="outline" onClick={()=>change(!editing)}><SlidersHorizontal size={16}/>修改搜索</button><button className="primary small" onClick={()=>preview(true)}><ClipboardList size={17}/>生成攻略</button></div></div>
  {editing&&<><p className="muted">新条件将保存为独立行程，原行程保留在「我的行程」。</p><SearchBox compact value={draft} setValue={setDraft} {...{run:search,tab,setTab:mode}}/></>}
- <div className="workTabs">{categories.map((n,k)=><button className={tab===k?'on':''} key={k} onClick={()=>{mode(k);setQuery('')}}>{k===4?'路线攻略':n}</button>)}</div>
+ <div className="workTabs">{[...categories,'米其林餐厅'].map((n,k)=><button className={tab===k?'on':''} key={k} onClick={()=>{mode(k);setQuery('')}}>{k===4?'路线攻略':n}</button>)}</div>
  <div className="workGrid"><div className="blocks">
- {!compare&&<Planner {...{t,patch,notify,findTickets}}/>}
+ {tab===4&&<Planner {...{t,patch,notify,findTickets}}/>}
+ {tab===5&&<Dining {...{t,dining,patch,notify,mode}}/>}
  <LiveResults {...{t,tab,patch,edit,fmt,rates,batch,extension,searching,notify}}/>
  {compare&&(searching||results.length>0)&&<section className="box"><h3>平台候选报价</h3><p className="muted">{searching?'正在识别页面价格… ':''}候选项可能含原价、促销或单程价格，请核对来源、币种和税费后加入比价。</p>
  {results.filter(q=>!tab||tab===q.kind).map((q,i)=><div key={i} className="offer"><div><strong>{q.name} · {q.text}</strong><p>{q.title}</p></div><button className="chip" onClick={()=>{edit({...q,currency:rates[q.currency]?q.currency:'CNY'});if(!rates[q.currency])notify('币种未识别，请在保存前核对。')}}>核对报价</button></div>)}
@@ -172,6 +177,7 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  {offers.length>0&&<button className="link" onClick={()=>edit({kind:tab||1})}>补录报价</button>}
  <details><summary>浏览器查价助手</summary><p className="muted">若原站需要登录，可安装<a className="link" href="./waygo-helper.zip" download>查价助手</a>，在 Chrome 或 Edge 的扩展程序开发者模式中加载解压后的目录。刷新本站，在平台状态中使用扩展查询。</p></details>
  </section>}
+ {tab===0&&<Dining {...{t,dining,patch,notify,mode}} preview/>}
  {compare&&<Planner {...{t,patch,notify,findTickets}}/>}
  </div>
  <aside className="blocks"><section className="box budget"><h3>行程预算</h3><div className="big">{items.length?fmt(items.reduce((n,q)=>n+total(q,t),0)):'待选方案'}</div><small>已选 {items.length} 项 · 已预约 {items.filter(q=>q.booked).length} 项</small>
@@ -181,6 +187,6 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  <section className="box"><h3>旅行备忘</h3><textarea value={t.notes} onChange={e=>patch({notes:e.target.value})} placeholder="记录餐厅、交通、行李清单…"/><small>自动保存在本机，随攻略一起导出</small></section>
  {compare&&<section className="box"><h3>攻略与地图</h3>{groups[4].slice(0,3).map(p=><a className="row between subtotal" key={p.name} href={p.url} target="_blank" rel="noreferrer">{p.name}<ExternalLink size={15}/></a>)}</section>}</aside></div></div>
  {quote&&<Quote {...{t,patch,rates,notify,init:quote,close:()=>edit(null)}}/>}
- {report&&<Modal title="攻略汇报" close={()=>preview(false)}><div className="row reportTools"><button className="primary small" onClick={()=>download(t)}><Download size={16}/>下载攻略</button><button className="outline" onClick={()=>window.print()}><Printer size={16}/>打印 / PDF</button></div><Report t={t} fmt={fmt}/></Modal>}
+ {report&&<Modal title="攻略汇报" close={()=>preview(false)}><div className="row reportTools"><button className="primary small" onClick={()=>download(t)}><Download size={16}/>下载攻略</button><button className="outline" onClick={()=>window.print()}><Printer size={16}/>打印 / PDF</button></div><Report t={t} fmt={fmt} dining={dining}/></Modal>}
  </div>
 }

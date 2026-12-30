@@ -14,7 +14,7 @@ export function airports(place){
  return metro[code]||[code]
 }
 export function pairs(t){
- const a=airports(t.from),b=airports(t.to)
+ const a=airports(t.fromCode||t.from),b=airports(t.toCode||t.to)
  return a.flatMap(x=>b.filter(y=>y!==x).map(y=>[x,y])).slice(0,4)
 }
 export const routeURL=(a,b)=>'https://www.flightconnections.com/flights-from-'+a.toLowerCase()+'-to-'+b.toLowerCase()

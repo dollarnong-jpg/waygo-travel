@@ -83,10 +83,11 @@ export function routeDay(t,index){
   const km=prev&&hasPos(prev)&&hasPos(p)?dist(prev,p):null
   const walk=km!==null&&km<=1
   const transfer=!prev?'':path||(walk?'建议步行，过河或道路不通时改乘公共交通。':'建议先查公共交通，换乘多时可打车。')
-  const custom=isBkk(t)&&details[p.name]
-  const [minutes,activity,ref]=custom||ideas.find(([re])=>re.test(p.name+' '+(p.category||'')))?.slice(1)||[60,'先看主要地标，沿周边步行探索并拍照，预留时间确认下一段交通。']
+  const custom=!p.meal&&isBkk(t)&&details[p.name]
+  const [minutes,activity,ref]=p.meal?[90,'计划用餐，未代订。请核对营业时段、订座及儿童入店规定。']:custom||ideas.find(([re])=>re.test(p.name+' '+(p.category||'')))?.slice(1)||[60,'先看主要地标，沿周边步行探索并拍照，预留时间确认下一段交通。']
   if(special)start=slots[index][i]
-  else if(i){start+=walk?20:45;if(start>=690&&start<810)start+=60}
+  else if(i){start+=walk?20:45;if(!p.meal&&!prev.meal&&start>=690&&start<810)start+=60}
+  if(p.meal)start=Math.max(start,720)
   const range=start+minutes<=1440?time(start)+'–'+time(start+minutes):'建议另排一天'
   start+=minutes
   const matches=Object.values(t.guides||{}).flat().filter(q=>p.name.length>=2&&q.title.includes(p.name)&&q.url)

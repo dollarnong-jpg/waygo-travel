@@ -143,3 +143,58 @@ test('往返报价与单程报价不能互换，全员税价必须来自页面�
  assert.equal(googleResult(trip,fields,body).rows[0].basis,'3 人往返含税价')
  assert.equal(googleResult(trip,fields,body,'单程').rows.length,0)
 })
+
+import {iata} from './places.js'
+import {findCities,nearbyAirports,town} from './geography.js'
+import {criteria} from './search.js'
+test('全球城市地名、重音、简繁体、同名城市和周边机场',()=>{
+ for(const [place,code] of Object.entries({'维也纳':'VIE','維也納':'VIE','奥斯陆':'OSL','清莱':'CEI','福州市':'FOC',Edinburgh:'EDI','西雅图':'SEA','胡志明市':'SGN','里昂':'LYS','brU':'BRU'}))assert.equal(iata(place),code)
+ assert.equal(town('Reykjavík').lat,town('Reykjavik').lat)
+ assert.ok(nearbyAirports('布鲁塞尔').some(a=>a.code==='CRL'&&a.km>0))
+ assert.equal(town('San Jose'),null)
+ assert.ok(findCities('San Jose').some(c=>c.value.includes('哥斯达黎加')))
+ assert.equal(iata('随便一个地方'),'')
+})
+test('独立指定机场只影响机票和航线，保留目的地及家庭条件',()=>{
+ const v={...t,from:'维也纳',to:'布鲁塞尔',toCode:'CRL',childAges:[5,10]}
+ const base={...v,toCode:undefined},q=providers(v),prior=providers(base)
+ assert.equal(criteria(v).toCode,'CRL')
+ assert.equal(criteria({...v,toCode:'???'}).toCode,undefined)
+ assert.ok(!sameSearch(base,v))
+ assert.deepEqual(pairs(v),[['VIE','CRL']])
+ assert.deepEqual(pairs(base),[['VIE','BRU']])
+ assert.notDeepEqual(q[1],prior[1])
+ assert.deepEqual(q.slice(2),prior.slice(2))
+ assert.equal(new URL(q[1][0].url).searchParams.get('toCode'),'CRL')
+ assert.equal(new URL(q[2][1].url).searchParams.get('ss'),'布鲁塞尔')
+ assert.deepEqual(new URL(q[2][1].url).searchParams.getAll('age'),['5','10'])
+})
+
+import {restaurantArea,restaurantRows,dinner,withMeals,details} from './meals.js'
+import {readFileSync} from 'node:fs'
+const json=name=>JSON.parse(readFileSync(new URL(name,import.meta.url)))
+function restaurants(name){
+ const area=restaurantArea(name,json('./dining-index.json').locations)
+ const tiles={}
+ for(const {file} of area.areas)tiles[file]??=json('./dining/'+file+'.json')
+ return restaurantRows(area,tiles)
+}
+test('米其林按目的地和城市中心匹配，同城与周边分开，评级可核对',()=>{
+ for(const [name,location] of [['维也纳','Vienna, Austria'],['东京','Tokyo, Japan'],['广州','Guangzhou, Chinese Mainland'],['伦敦','London, United Kingdom'],['布鲁塞尔','Brussels, Belgium']]){
+  const rows=restaurants(name)
+  assert.ok(rows.some(r=>r.local&&r.location===location&&r.tier>0))
+  assert.ok(rows.every(r=>r.local?r.location===location:r.km<=25))
+  assert.ok(rows.every(r=>new URL(r.url).hostname==='guide.michelin.com'))
+ }
+ assert.deepEqual(restaurants('无此目的地XYZ'),[])
+ assert.ok(!restaurants('奥克兰').some(r=>r.location.includes('USA')))
+})
+test('餐厅随行程保存和重排，路线显示用餐说明及指南链接',()=>{
+ const r=restaurants('里昂')[0],p=dinner(r,'2026-12-02')
+ const stops=withMeals([[{name:'艺术馆'}]],[[p]])
+ const {steps}=routeDay({...t,to:'里昂',stops},0)
+ assert.equal(steps.length,2)
+ assert.ok(steps[1].activity.includes(details(r)))
+ assert.equal(steps[1].source[1],r.url)
+ assert.ok(steps[1].activity.includes('未代订'))
+})

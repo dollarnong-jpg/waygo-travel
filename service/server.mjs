@@ -82,9 +82,12 @@ async function handle(req,res){
   res.setHeader('Access-Control-Allow-Origin',origin)
   res.setHeader('Access-Control-Allow-Private-Network','true')
   res.setHeader('Access-Control-Allow-Headers','Content-Type')
-  res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')
  }
  if(req.method==='OPTIONS')return res.writeHead(204).end()
+ if(req.method==='GET'&&req.url==='/health'){
+  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({service:'waygo',version:2}))
+ }
  if(req.method==='GET'){
   const path=resolve(root,'.'+(req.url==='/'?'/index.html':req.url.split('?')[0]))
   if(!path.startsWith(root)||!(await stat(path).catch(()=>null))?.isFile())return res.writeHead(404).end()
@@ -98,6 +101,11 @@ async function handle(req,res){
  const t={...criteria(data),keyword:data.kind===3?(data.keyword??''):''}
  if(!check(t)||![1,2,3,4].includes(data.kind))return res.writeHead(400).end()
  const list=providers(t)[data.kind]
+ // Scope an explicit airport to flight lookups only, retaining the destination for other searches.
+ if(data.kind===1){
+  t.from=t.fromCode||t.from
+  t.to=t.toCode||t.to
+ }
  // Only fixed platform searches are accepted. No caller-supplied URLs.
  if(req.url==='/verify'){
   const p=list.find(p=>p.name===data.name&&[1,2].includes(p.kind)&&p.name!=='FlightConnections')

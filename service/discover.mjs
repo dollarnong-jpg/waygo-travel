@@ -1,4 +1,5 @@
-import {city} from '../src/places.js'
+import {town} from '../src/geography.js'
+import {city,iata} from '../src/places.js'
 import {ages} from '../src/search.js'
 import {dist,days} from '../src/core.js'
 
@@ -51,7 +52,7 @@ export async function discover(page,t,p){
   if(rows.some(v=>v.title===item.title||dist(item,v)<0.09))continue
   rows.push(item)
  }
- const anchor=city(t.to)?.points[0]||rows[0]
+ const anchor=city(t.to)?.points[0]||town(t.to,iata(t.to))||rows[0]
  const nearby=rows.filter(p=>dist(anchor,p)<95).slice(0,Math.max(10,Math.min(days(t)*4,24)))
  return {rows:nearby,status:nearby.length?'已返回':'暂无可用地点'}
 }

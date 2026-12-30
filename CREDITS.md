@@ -14,3 +14,8 @@
 - [nyc](https://images.unsplash.com/photo-1519501025264-65ba15a82390)
 - [fuji](https://images.unsplash.com/photo-1490806843957-31f4c9a91c65)
 - [cinque](https://images.unsplash.com/photo-1516483638261-f4dbaf036963)
+## 目的地与餐厅名单
+
+- [OurAirports](https://ourairports.com/data/) 全球机场开放数据，公共领域。按定期航班及 IATA 代码筛选。
+- [GeoNames](https://www.geonames.org/export/) 的 [cities15000](https://download.geonames.org/export/dump/) 数据，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名使用。Waygo 筛选城市，生成简繁别名，坐标取近似值，并依据机场规模、名称、距离计算候选项。
+- 餐厅来自 Jerry Ng 的 [Michelin My Maps](https://github.com/ngshiheng/michelin-my-maps/tree/ca4e1828ec4c52803ec1fdc86a9056256a953054)，[MIT 授权](public/michelin-LICENSE.txt)。使用 2026-12-02 版的名称、位置、评级、菜系、相对价位和指南网址等字段，按地区拆分。本项目与米其林无隶属关系。餐厅营业、获奖和订位情况请核对[米其林指南](https://guide.michelin.com/)。

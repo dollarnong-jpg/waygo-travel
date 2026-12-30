@@ -51,3 +51,23 @@ node service/server.mjs
 使用 Node.js 22.12 以上和 npm，执行 `npm ci`、`npm run dev`。运行 `npm test` 检查算法，`npm run build` 输出到 docs。修改 helper 后先在 helper 目录运行 `zip -q ../public/waygo-helper.zip *.js manifest.json` 再构建。GitHub Pages 发布 main 分支的 /docs。
 
 开源组件包括 [Lucide](https://github.com/lucide-icons/lucide)、[React DayPicker](https://github.com/gpbl/react-day-picker) 与 [Leaflet](https://github.com/Leaflet/Leaflet)。见 [图片来源](CREDITS.md) 和 [开源许可](public/NOTICE.txt)。地标补充数据来自 [维基百科](https://zh.wikipedia.org/)。
+
+## 跨城市搜索与米其林餐厅
+
+- 输入中文地名、英文名或三字码。对同名城市请按国家或地区选择。点城市框的「更换机场」可以为行程单独指定机场，不改变酒店和景点的目的地。周边机场按同国家或地区、直线距离、机场规模和地名匹配推荐，不代表一定有直飞。名称未收录时可以保留自由输入的目的地，单独给航班指定机场。
+- 当前浏览器记住上次的出发地、房间数、成人数和儿童年龄，再次出行前请按出发日期核对年龄。
+- 在「我的行程」打开「米其林餐厅」。支持搜索菜系、地址、店名，筛选星级、绿星、必比登、入选以及同城或周边。餐厅按地区加载，GitHub 网页可独立使用。地名相符的归为同城，另列距市中心或参考点直线约 25 公里内的周边餐厅。名单不覆盖所有目的地，收录及地名匹配可能不完整。
+- 选择日期后点击加入，默认排在当天最后，可以在「路线攻略」调整。导出的攻略列出已选餐厅、另附最多五家候选。价位是相对档次，不计入预算。加入行程不会自动订位。
+- 在当前 Mac 双击「启用登录自动查价.command」可安装或更新本机副本。需有 Python 3.9+、Node.js、Playwright 和浏览器。仅当前用户登录时自动启动，副本、日志和本地报价记录在 ~/Library/Application Support/Waygo 下。可用「关闭登录自动查价.command」停用并移除登录项，保留数据。与前台手动启动方式二选一。浏览器断开后在页面可见时每 15 秒检查一次本机服务。GitHub Pages 不会代为运行本机服务或自动升级 Mac 副本。
+
+## 更新数据
+
+[数据来源和许可](CREDITS.md)包含下载链接。机场、城市、餐厅使用版本快照，查价另走本机服务。在隔离的 Python 环境运行下列命令，日期应替换为源 CSV 的实际版本日期。更新后测试、构建并同步本机副本。
+
+```sh
+python3 -m pip install opencc-python-reimplemented==0.1.7
+python3 scripts/world.py airports.csv cities15000.zip
+python3 scripts/dining.py michelin_my_maps.csv 2026-12-02
+npm test
+npm run build
+```

@@ -1,11 +1,12 @@
+import {airportInfo} from './geography.js'
 // A trip written before family search was introduced contains adults only.
 export const ages=t=>t.childAges??[]
 export const validAges=t=>Array.isArray(ages(t))&&ages(t).every(n=>Number.isInteger(n)&&n>=0&&n<=17)
 export const travelers=t=>t.people+ages(t).length
 export const party=t=>t.people+' 位成人'+(ages(t).length?' · '+ages(t).length+' 名儿童（'+ages(t).map(a=>a+' 岁').join('、')+'）':'')
-export const sameSearch=(a,b)=>['from','to','start','end','people','rooms'].every(k=>a[k]===b[k])&&ages(a).join(',')===ages(b).join(',')&&ages(a).length===ages(b).length
-export function criteria({from,to,start,end,people,rooms,childAges=[]}){
- return {from,to,start,end,people,rooms,childAges}
+export const sameSearch=(a,b)=>['from','to','start','end','people','rooms'].every(k=>a[k]===b[k])&&['fromCode','toCode'].every(k=>(a[k]||'')===(b[k]||''))&&ages(a).join(',')===ages(b).join(',')&&ages(a).length===ages(b).length
+export function criteria({from,to,start,end,people,rooms,childAges=[],fromCode,toCode}){
+ return {from,to,start,end,people,rooms,childAges,...(airportInfo(fromCode)?{fromCode}:{}),...(airportInfo(toCode)?{toCode}:{})}
 }
 // Google Travel search links use length-delimited date, itinerary and passenger fields.
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')

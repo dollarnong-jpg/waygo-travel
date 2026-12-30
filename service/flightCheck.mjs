@@ -70,10 +70,17 @@ export async function googleSearch(page,t,interactive=false,way="往返"){
    await option.click()
    await page.waitForTimeout(600)
   }
-  const submit=page.getByRole('button',{name:/搜索航班|^搜索$|Search for flights/}).last()
+  // Some locales leave the date overlay open after airport selection.
+  const finish=page.getByRole('button',{name:/^(完成|Done)(?:$|[，, ])/}).last()
+  if(await finish.isVisible())await finish.click({timeout:2500}).catch(()=>{})
+  const submit=page.getByRole('button',{name:/搜索航班|^搜索$|Search for flights|^Search$/}).last()
   if(await submit.isVisible())await submit.click()
   const wait=()=>page.waitForFunction(()=>/[¥￥]\s*\d|出了点问题|未返回结果|没有找到航班/.test(document.body.innerText),null,{timeout:11000}).catch(()=>{})
   await wait()
+  if(await submit.isVisible()&&!/[¥￥]\s*\d|出了点问题|未返回结果|没有找到航班/.test(await page.locator('body').innerText())){
+   await submit.click({timeout:2500}).catch(()=>{})
+   await wait()
+  }
   const retry=page.getByText('重新加载',{exact:true}).first()
   if(await retry.isVisible()){
    await retry.click({timeout:1800})
@@ -131,25 +138,26 @@ export async function readFlight(page,p,t){
 export async function separateFares(page,t){
  const [a,b]=pairs(t)[0]||[]
  if(!a||!b)return []
- const results=[]
- const started=Date.now()
- for(const back of [false,true]){
-  if(back&&Date.now()-started>17500)break
+ // An unavailable outbound page must not consume the return leg's time budget.
+ const legs=await Promise.all([false,true].map(async back=>{
+  const results=[]
   const trip=back?{...t,from:t.to,to:t.from,start:t.end}:t
   const url=flights(trip,back?b:a,back?a:b,true)
   const part=await page.context().newPage()
+  const timer=setTimeout(()=>part.close().catch(()=>{}),26000)
   try{
    part.setDefaultTimeout(3600)
    const response=await part.goto(url,{waitUntil:'domcontentloaded',timeout:10000})
-   if(!response?.ok()||/sorry|captcha/i.test(part.url()))break
+   if(!response?.ok()||/sorry|captcha/i.test(part.url()))return []
    await part.waitForTimeout(1800)
    const leg=await googleSearch(part,trip,false,'单程')
-   if(/sorry|captcha/i.test(part.url()))break
+   if(/sorry|captcha/i.test(part.url()))return []
    for(const row of leg.rows){
     const direction=back?'返程':'去程'
     results.push({...row,url,date:trip.start,direction,basis:direction+'单程价',note:'仅含'+direction+'，需另购另一程。请核对全员、行李及退改条款'})
    }
-  }catch{}finally{await part.close().catch(()=>{})}
- }
- return results
+  }catch{}finally{clearTimeout(timer);await part.close().catch(()=>{})}
+  return results
+ }))
+ return legs.flat()
 }

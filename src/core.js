@@ -1,3 +1,4 @@
+import {town} from './geography.js'
 import {qunar,ages,flights,hotelSearch,travelers} from './search.js'
 import {pairs,routeURL} from './airports.js'
 import {city,iata} from './places.js'
@@ -15,7 +16,7 @@ export function directions(stops,place){
  return 'https://www.google.com/maps/dir/?api=1&origin='+enc(a[0])+'&destination='+enc(a.at(-1))+(a.length>2?'&waypoints='+enc(a.slice(1,-1).join('|')):'')
 }
 export function providers(t){
- const {from,to,start,end,people,rooms}=t, a=iata(from),b=iata(to),n=enc(city(to)?.en||to),cn=enc(to),h=enc(to+' 酒店'),x=enc(t.keyword||to+' 景点'),f=a&&b,google=s=>'https://www.google.com/search?q='+enc(s)
+ const {from,to,start,end,people,rooms}=t, a=t.fromCode||iata(from),b=t.toCode||iata(to),n=enc(city(to)?.en||(to.includes('，')?'':town(to,iata(to))?.en)||to),cn=enc(to),h=enc(to+' 酒店'),x=enc(t.keyword||to+' 景点'),f=a&&b,google=s=>'https://www.google.com/search?q='+enc(s)
  const kids=ages(t),infants=kids.filter(a=>a<2).length,children=kids.length-infants
  const booking=kids.length?'&group_children='+kids.length+kids.map(age=>'&age='+age).join(''):''
  const agoda=kids.length?'&children='+kids.length+'&childAges='+enc(kids.join(',')):''
@@ -53,7 +54,7 @@ export function providers(t){
  ['小红书','https://www.xiaohongshu.com/search_result?keyword='+cn+enc(' 旅行攻略')],
  ['抖音','https://www.douyin.com/search/'+enc(to+' 旅游攻略')],
  ['维基导游','https://zh.wikivoyage.org/zh-cn/'+cn],
- ['Instagram','https://www.instagram.com/explore/tags/'+enc((city(to)?.en||to).replace(/\s/g,'').toLowerCase())+'/'],
+ ['Instagram','https://www.instagram.com/explore/tags/'+enc((city(to)?.en||town(to,iata(to))?.en||to).replace(/\s/g,'').toLowerCase())+'/'],
  ['Google Maps',mapLink(to+' 景点')],['Google 搜索',google(to+' '+days(t)+'天 自由行攻略')],
  ['马蜂窝','https://www.mafengwo.cn/search/q.php?q='+cn],['大众点评','https://www.dianping.com/search/keyword/1/0_'+cn]
  ]]
@@ -105,7 +106,7 @@ export async function nearby(q,signal){
  if(!res.ok)throw Error()
  return Object.values((await res.json()).query?.pages||{}).filter(p=>p.coordinates?.[0]).map(p=>({name:p.title,lat:p.coordinates[0].lat,lng:p.coordinates[0].lon}))
  }
- const [p]=await wiki({titles:q,redirects:1,converttitles:1})
+ const p=town(q,iata(q))||(await wiki({titles:q,redirects:1,converttitles:1}))[0]
  if(!p)return []
  return (await wiki({generator:'geosearch',ggscoord:p.lat+'|'+p.lng,ggsradius:10000,ggslimit:50})).filter(v=>/寺|园|堂|宫|广场|博物|塔|湖|美术|公園|館|城堡|公园|神社|教堂|大桥|古城|山|市場|劇院|宫殿|花園|遺址|海灘|廣場|市場|海滩|剧院|大橋|美術/.test(v.name)).slice(0,20)
 }

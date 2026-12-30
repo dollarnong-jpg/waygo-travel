@@ -1,0 +1,12 @@
+.food h3{display:flex;align-items:center;gap:8px}
+.food h3 svg,.food .red{color:#ba1837}
+.food a{color:var(--blue)}
+.food .foodName{font-size:17px;font-weight:600;color:inherit;overflow-wrap:anywhere}
+.food article{padding:17px 0 13px;border-top:1px solid var(--line)}
+.food strong,.food article .row:last-child{font-size:13px}
+.food article p{font-size:14px;margin:7px 0 4px}
+.food small{display:block;color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:10px;overflow-wrap:anywhere}
+.foodFilters{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.foodFilters input,.foodFilters select{background:white;color:inherit;border:1px solid var(--line);min-width:0;border-radius:10px;padding:9px;font:inherit;font-size:14px}
+.foodFilters input{flex:1}
+@media(max-width:620px){.foodFilters input{flex-basis:100%}.foodFilters select{flex:1}.food .foodName{font-size:16px}}
