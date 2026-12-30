@@ -32,8 +32,8 @@ function queue(){
    let session,timeout
    try{
     const b=await getBrowser()
-    session=await b.newContext({locale:'zh-CN',acceptDownloads:false,permissions:[],serviceWorkers:'block'})
-    timeout=setTimeout(()=>session.close().catch(()=>{}),['Google Flights','FlightConnections'].includes(p.name)?48000:37000)
+    session=await b.newContext({locale:p.name==='FlightConnections'?'en-US':'zh-CN',acceptDownloads:false,permissions:[],serviceWorkers:'block'})
+    timeout=setTimeout(()=>session.close().catch(()=>{}),p.name==='Google Flights'?79000:['FlightConnections','Google 酒店'].includes(p.name)?54000:37000)
     // Isolated, unsigned browser, no personal cookies or form data.
     await session.route('**/*',route=>{
       const r=route.request(),u=new URL(r.url())
@@ -100,7 +100,7 @@ async function handle(req,res){
  const list=providers(t)[data.kind]
  // Only fixed platform searches are accepted. No caller-supplied URLs.
  if(req.url==='/verify'){
-  const p=list.find(p=>p.name===data.name&&p.kind===1&&p.name!=='FlightConnections')
+  const p=list.find(p=>p.name===data.name&&[1,2].includes(p.kind)&&p.name!=='FlightConnections')
   if(!p)return res.writeHead(400).end()
   return verifyFlight(chromium,p,t,res)
  }
@@ -109,6 +109,10 @@ async function handle(req,res){
  list.sort((a,b)=>order(a.name)-order(b.name))
  res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'})
  res.flushHeaders()
+ if(data.kind===1)for(const p of list){
+  const previous=history(p,t)
+  if(previous)res.write(JSON.stringify({...p,preview:true,previous,rows:[]})+'\n')
+ }
  // Each worker starts the next provider as soon as its own previous request finishes.
  async function worker(){
   while(list.length&&!res.destroyed){

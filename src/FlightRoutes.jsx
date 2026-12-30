@@ -4,7 +4,15 @@ import {flights} from './search'
 
 function Leg({label,leg,a,b}){
  const summary=leg?.options.map(({minutes,via})=>(via?'经'+via:'直飞')+' '+Math.floor(minutes/60)+'时'+String(minutes%60).padStart(2,'0')+'分')
- return <p><a href={routeURL(a,b)} target="_blank" rel="noreferrer">{label} ↗</a>　{summary?.join(' · ')||'查看航线图和中转城市'}</p>
+ const s=leg?.schedule
+ return <div className="schedule">
+  <p><a href={routeURL(a,b)} target="_blank" rel="noreferrer">{label} {s?.iso.slice(5)} ↗</a>　{s?.checked&&!s.matched?'当天日历未列出直飞班次':summary?.join(' · ')||'查看航线图和中转城市'}</p>
+  {s?.services.length>0&&<>
+   {!s.matched&&<small>{s.month} 航班参考，未确认所选日期</small>}
+   {s.services.map((f,i)=><p key={i}>{f.company==='GX Airlines'?'北部湾航空':f.company} · {f.number}　{f.depart} → {f.arrive}（当地时间）</p>)}
+  </>}
+  {!s?.matched&&s?.nearby.length>0&&<p>同月可核对的直飞日期　{s.nearby.join('、')} 日</p>}
+ </div>
 }
 export default function FlightRoutes({t,routes,report=false}){
  const options=pairs(t)
@@ -19,6 +27,7 @@ export default function FlightRoutes({t,routes,report=false}){
      <a href={flights(t,a,b)} target="_blank" rel="noreferrer">查这组机场 ↗</a></div>
     <Leg label="去程" leg={match?.out} a={a} b={b}/>
     <Leg label="返程" leg={match?.back} a={b} b={a}/>
+    {(match?.out?.schedule?.checked&&!match.out.schedule.matched||match?.back?.schedule?.checked&&!match.back.schedule.matched)&&<small>建议同时查中转航班。未列出直飞班次不代表已售罄。</small>}
    </section>
   })}
   {!report&&<small>原站如未填入城市，请使用上方机场三字码。</small>}

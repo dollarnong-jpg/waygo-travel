@@ -45,3 +45,14 @@
 .sourceLine .status{flex:1;text-align:right;overflow-wrap:anywhere}
 .sourceLine button{flex-shrink:0}
 @media(max-width:600px){.airOptions{padding:14px}.sourceLine{flex-wrap:wrap;gap:6px}.sourceLine .status{min-width:92px}.sourceLine button{min-height:34px}}
+.hotelFilters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 18px}
+.hotelFilters button{background:#f1f5f8;color:#344150;border-radius:18px;padding:7px 12px;font-size:13px}
+.hotelFilters button.active{background:#196bd6;color:#fff}
+.hotelRow{border-top:1px solid var(--line);padding:16px 0 5px;font-size:15px;overflow-wrap:anywhere}
+.seller{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;gap:15px;padding:10px 0;font-size:14px}
+.seller+.seller{border-top:1px dashed #e4eaf1}
+.seller small{display:block;line-height:1.55;font-size:12px;margin-top:4px}
+.stayCost{text-align:right}
+.stayCost strong{color:#066acd}
+.schedule{border-left:2px solid #a6cdf6;padding-left:10px;margin:10px 0}
+@media(max-width:630px){.seller{grid-template-columns:1fr auto;gap:7px}.seller>div:first-child{grid-column:1/-1}.stayCost{text-align:left}}

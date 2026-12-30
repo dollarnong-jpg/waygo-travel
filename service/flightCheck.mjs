@@ -31,23 +31,29 @@ export function matchesDate(text,iso){
  return dates.some(([,y,mo,day])=>(!y||+y===year)&&+mo===m&&+day===d)
 }
 const fail=status=>({rows:[],status})
-export function googleResult(t,values,body){
+export function googleResult(t,values,body,way='往返'){
  if(!values[0]?.value&&!values[1]?.value)return fail('平台未带入出发地和目的地')
  const fields=values.map(v=>v.value+' '+v.label)
  if(!matchesAirport(t.from,fields[0]||'')||!matchesAirport(t.to,fields[1]||''))return fail('平台显示的机场与行程不符')
- if(!matchesDate(fields[2]||'',t.start)||!matchesDate(fields[3]||'',t.end))return fail('请核对平台往返日期')
+ if(!matchesDate(fields[2]||'',t.start)||(way==='往返'&&!matchesDate(fields[3]||'',t.end)))return fail('请核对平台往返日期')
  if(/出了点问题|未返回结果|没有找到航班/.test(body))return fail('平台未返回该航线票价')
- if(!compact(body).includes('往返 '+travelers(t)+' '))return fail('平台乘客人数未匹配')
+ if(!compact(body).includes(way+' '+travelers(t)+' '))return fail('平台乘客人数未匹配')
  const rows=flightRows(body).filter(q=>{
   const match=q.title.match(/\b([A-Z]{3})\s*[–—-]\s*([A-Z]{3})\b/)
   return !match||(matchesAirport(t.from,match[1])&&matchesAirport(t.to,match[2]))
  })
- return rows.length?{rows,status:'已返回'}:fail('未读到完整往返票价')
+ if(compact(body).includes('价格包含所需税费和 '+travelers(t)+' 名乘客的费用')){
+  for(const row of rows){
+   row.basis=travelers(t)+' 人'+way+'含税价'
+   row.note='按全员计价，行李和可选服务可能另收费'
+  }
+ }
+ return rows.length?{rows,status:'已返回'}:fail('未读到完整票价')
 }
-export async function googleSearch(page,t,interactive=false){
+export async function googleSearch(page,t,interactive=false,way="往返"){
  const inputs=()=>page.locator('input:visible').evaluateAll(es=>es.filter(e=>e.type!=='password').slice(0,4).map(e=>({label:e.ariaLabel||'',value:e.value})))
  if(!interactive){
-  await page.waitForFunction(()=>document.querySelectorAll('input').length>=4,null,{timeout:4000}).catch(()=>{})
+  await page.waitForFunction(()=>document.querySelectorAll('input').length>=3,null,{timeout:4000}).catch(()=>{})
   for(const [i,place] of [t.from,t.to].entries()){
    const v=(await inputs())[i]
    if(v&&matchesAirport(place,v.label+' '+v.value))continue
@@ -55,20 +61,28 @@ export async function googleSearch(page,t,interactive=false){
    if(!await field.count())return fail('平台搜索框加载失败')
    const code=airports(place)[0]
    if(!code)return fail('请填写机场三字码')
-   await field.click({timeout:1800})
-   await page.waitForTimeout(400)
+   await field.click({timeout:3000})
+   await page.waitForTimeout(600)
    await page.keyboard.press('ControlOrMeta+a')
-   await page.keyboard.type(code,{delay:85})
-   const option=page.locator('[role=option]:visible').filter({hasText:new RegExp('\\b'+code+'\\b')}).first()
-   if(!await option.waitFor({timeout:3600}).then(()=>true,()=>false))return fail('平台未加载 '+code+' 机场选项')
+   await page.keyboard.type(code,{delay:120})
+   const option=page.getByRole('option',{name:new RegExp('(?:^|[^A-Z])'+code+'(?![A-Z])')}).first()
+   if(!await option.waitFor({timeout:8100}).then(()=>true,()=>false))return fail('平台未加载 '+code+' 机场选项')
    await option.click()
-   await page.waitForTimeout(400)
+   await page.waitForTimeout(600)
   }
   const submit=page.getByRole('button',{name:/搜索航班|^搜索$|Search for flights/}).last()
   if(await submit.isVisible())await submit.click()
-  await page.waitForFunction(()=>/[¥￥]\s*\d|出了点问题|未返回结果|没有找到航班/.test(document.body.innerText),null,{timeout:11500}).catch(()=>{})
+  const wait=()=>page.waitForFunction(()=>/[¥￥]\s*\d|出了点问题|未返回结果|没有找到航班/.test(document.body.innerText),null,{timeout:11000}).catch(()=>{})
+  await wait()
+  const retry=page.getByText('重新加载',{exact:true}).first()
+  if(await retry.isVisible()){
+   await retry.click({timeout:1800})
+   await page.waitForTimeout(1200)
+   await wait()
+  }
+  await page.waitForTimeout(850)
  }
- return googleResult(t,await inputs(),await page.locator('body').innerText())
+ return googleResult(t,await inputs(),await page.locator('body').innerText(),way)
 }
 const selectors={
  '去哪儿网':'.b-airfly,.flight-item,.flight-list-item',
@@ -88,7 +102,10 @@ export function evaluateCards(t,header,cards){
  if(![t.start,t.end].every(date=>matchesDate(header,date)))return fail('平台未确认往返日期')
  if(!/往返|round.?trip|return/i.test(header))return fail('未确认往返行程')
  const count=header.match(/(\d+)\s*(?:位|名|个)?\s*(成人|乘客|旅客|人|adults?|travel(?:l)?ers?|passengers?)/i)
- if(!count||+count[1]!==travelers(t)||ages(t).length)return fail('需核对成人和儿童人数')
+ const kids=header.match(/(\d+)\s*(?:位|名|个)?\s*(?:儿童|children|child)/i)
+ const adultCount=count&&/成人|adult/i.test(count[2])
+ if(!count||+count[1]!== (adultCount?t.people:travelers(t))||
+   (ages(t).length&&(!kids||+kids[1]!==ages(t).length||ages(t).some(age=>age<2||age>=12))))return fail('需核对成人和儿童人数')
  const rows=[]
  for(const card of cards){
   if((card.title.match(/\b\d{1,2}:\d{2}\b/g)||[]).length<2)continue
@@ -109,4 +126,30 @@ export async function readFlight(page,p,t){
   return {values,title:el.innerText.replace(/\s+/g,' ').trim().slice(0,165)}
  }))
  return evaluateCards(t,header,cards)
+}
+
+export async function separateFares(page,t){
+ const [a,b]=pairs(t)[0]||[]
+ if(!a||!b)return []
+ const results=[]
+ const started=Date.now()
+ for(const back of [false,true]){
+  if(back&&Date.now()-started>17500)break
+  const trip=back?{...t,from:t.to,to:t.from,start:t.end}:t
+  const url=flights(trip,back?b:a,back?a:b,true)
+  const part=await page.context().newPage()
+  try{
+   part.setDefaultTimeout(3600)
+   const response=await part.goto(url,{waitUntil:'domcontentloaded',timeout:10000})
+   if(!response?.ok()||/sorry|captcha/i.test(part.url()))break
+   await part.waitForTimeout(1800)
+   const leg=await googleSearch(part,trip,false,'单程')
+   if(/sorry|captcha/i.test(part.url()))break
+   for(const row of leg.rows){
+    const direction=back?'返程':'去程'
+    results.push({...row,url,date:trip.start,direction,basis:direction+'单程价',note:'仅含'+direction+'，需另购另一程。请核对全员、行李及退改条款'})
+   }
+  }catch{}finally{await part.close().catch(()=>{})}
+ }
+ return results
 }

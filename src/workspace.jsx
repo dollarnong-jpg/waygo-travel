@@ -1,3 +1,4 @@
+import {flightTitle} from './airports'
 import FlightRoutes from './FlightRoutes'
 import React,{useState,useEffect,useRef} from 'react'
 import {ArrowLeft,ArrowUpRight,ChevronDown,ChevronUp,Check,CirclePlus,Download,Edit3,MapPin,Plus,Printer,Route,Trash2,X,Navigation,SlidersHorizontal,ClipboardList,RefreshCw,Globe,CalendarDays,ExternalLink} from 'lucide-react'
@@ -104,9 +105,9 @@ function Planner({t,patch,notify,findTickets}){
 }
 function MarketReport({t}){
  const rows=[1,2,3].flatMap(kind=>Object.values(t.market?.[kind]||{}).flatMap(list=>
-  list.filter(r=>kind!==3||r.keyword===(t.keyword||'')).sort((a,b)=>a.price-b.price).slice(0,3).map(r=>({...r,kind}))))
+  list.filter(r=>kind!==3||r.keyword===(t.keyword||'')).sort((a,b)=>Number(!!b.seller)-Number(!!a.seller)||a.price-b.price).slice(0,kind===2?15:3).map(r=>({...r,kind}))))
  return rows.length?<><h3>自动查价记录</h3><p>各平台最近返回的部分候选项目，仅供比较，未选用的项目不计入预算。</p>
- {rows.map((r,i)=><p key={i}>{categories[r.kind]} · <a href={cleanURL(r.url)}>{r.name} ↗</a> · {r.title} · {r.price} {r.currency}（{r.basis}） · {new Date(r.at).toLocaleString('zh-CN')}</p>)}</>:null
+ {rows.map((r,i)=><p key={i}>{categories[r.kind]} · <a href={cleanURL(r.url)}>{r.name} ↗</a>{r.via&&'（经 '+r.via+(r.ad?' · 推广':'')+'）'} · {r.kind===1?flightTitle(r.title):r.title} · {r.price} {r.currency}（{r.basis}） · {new Date(r.at).toLocaleString('zh-CN')}</p>)}</>:null
 }
 function Report({t,fmt}){
  const selected=chosen(t),totalSelected=selected.reduce((v,q)=>v+total(q,t),0)

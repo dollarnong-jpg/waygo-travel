@@ -1,5 +1,6 @@
+import {compareHotels} from './hotelPrices.mjs'
 import {routeGuide} from './routes.mjs'
-import {googleWithFallback,readFlight} from './flightCheck.mjs'
+import {googleWithFallback,readFlight,separateFares} from './flightCheck.mjs'
 import {inventory} from "./inventory.mjs"
 import {discover} from './discover.mjs'
 import {ages,travelers} from '../src/search.js'
@@ -25,25 +26,28 @@ export function blocked(url,body,status){
 async function googleHotels(page,t){
  if(!matchingDates(await inputs(page),t))return fail('日期未匹配')
  const count=page.locator('button[aria-label^="旅客人数"],[role=button][aria-label^="旅客人数"]').first()
+ await count.filter({hasText:new RegExp('^'+travelers(t)+'$')}).waitFor({timeout:4200}).catch(()=>{})
  if((await count.innerText()).trim()!==String(travelers(t)))return fail('入住人数未匹配')
  if(ages(t).length){
   await count.click()
-  const options=page.locator('[aria-label*="个儿童的年龄"] [role=option]:visible')
+  const options=page.locator('[aria-label*="个儿童的年龄"]:visible [role=option][aria-selected=true]:visible')
   await options.nth(ages(t).length-1).waitFor({timeout:3200}).catch(()=>{})
-  const actual=await options.allTextContents()
+  await page.waitForTimeout(650)
+  const actual=(await options.allTextContents()).map(v=>v.trim())
   await page.keyboard.press('Escape')
   if(actual.length!==ages(t).length||actual.some((label,i)=>ages(t)[i]<2?!/0\s*-\s*1/.test(label):Number(label)!==ages(t)[i]))return fail('儿童年龄未匹配')
  }
- const quotes=await page.locator('a[aria-label][href*="/travel/hotels/entity/"]').evaluateAll(links=>links.flatMap(el=>{
+ const quotes=await page.locator('a[aria-label][href*="/travel/hotels/entity/"],a[aria-label][href*="/travel/search?"]').evaluateAll(links=>links.flatMap(el=>{
   const match=el.ariaLabel?.match(/^(.+?) - 价格 [¥￥]([\d,]+) 起/)
   if(!match||!el.getClientRects().length)return []
-  const url=new URL(el.href)
+  const detail=Array.from(document.querySelectorAll('a[data-suffix="/prices"]')).find(a=>a.ariaLabel==='查看'+match[1]+'的价格')
+  const url=new URL(detail?.href||el.href)
   for(const k of ['ved','ei','authuser','sa'])url.searchParams.delete(k)
   return [{title:match[1],price:Number(match[2].replaceAll(',','')),currency:'CNY',basis:'每晚参考价',unit:'night',note:'核对房型与税费',url:url.href}]
  }))
  const rows=quotes.length?quotes.filter((q,i)=>q.price>0&&quotes.findIndex(r=>r.title===q.title)===i):hotels(await text(page))
  if(t.rooms>1)for(const row of rows)row.note='单间展示价，需核对分房与总价'
- return result(rows)
+ return result(await compareHotels(page,t,rows))
 }
 async function guide(page,p,t){
  const selectors={
@@ -98,12 +102,17 @@ export async function lookup(page,p,t){
   return page.goto(p.url,{waitUntil:'commit',timeout:7000})
  })
  if(resp?.status()>=400)return fail(blocked(page.url(),await text(page).catch(()=>''),resp.status()))
- await page.waitForTimeout(p.kind===4?4300:2900)
+ await page.waitForTimeout(p.name==='Google Flights'?4900:p.kind===4?4300:2900)
  const body=await text(page)
  const problem=blocked(page.url(),body,resp?.status())
  if(problem)return fail(problem)
  if(p.kind===1){
-  if(p.name==='Google Flights')return googleWithFallback(page,t)
+  if(p.name==='Google Flights'){
+   const answer=await googleWithFallback(page,t)
+   if(answer.rows.length||!answer.status.includes('票价')||blocked(page.url(),await text(page),200))return answer
+   const legs=await separateFares(page,t)
+   return legs.length?result(legs):answer
+  }
   if(p.name==='去哪儿网'){
    const fields=await inputs(page)
    if(fields.slice(0,4).every(v=>!v.value))return fail('原站搜索框为空，需重新选择机场')
@@ -145,5 +154,14 @@ export async function lookup(page,p,t){
  }
  if(p.kind===4&&(!body.trim()||/登录后查看|登录后即可/.test(body)))return fail('需要登录或验证')
  if(p.kind===4)return guide(page,p,t)
+ return cards(page,p,t,body)
+}
+
+export async function readHotel(page,p,t){
+ if(p.name==='Google 酒店')return googleHotels(page,t)
+ const body=await text(page)
+ const fields=await inputs(page)
+ if(!matchingDates(fields,t))return fail('需确认入住和退房日期')
+ if(![body,...fields.map(v=>v.value)].some(v=>v.includes(t.to)))return fail('请核对平台显示的目的地')
  return cards(page,p,t,body)
 }

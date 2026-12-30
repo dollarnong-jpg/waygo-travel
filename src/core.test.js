@@ -113,3 +113,33 @@ test('原站验证只允许回到同一平台航班页后读取',()=>{
  assert.ok(resultPage(src+'?test=ok',src))
  for(const u of ['https://verify.trip.com/flights/test','https://www.trip.com/account','https://www.trip.com/flights/payment','https://www.trip.com/hotels/'])assert.ok(!resultPage(u,src))
 })
+
+import {sellerPrices} from '../service/hotelPrices.mjs'
+import {scheduleSummary} from '../service/routes.mjs'
+import {flightTitle} from './airports.js'
+test('酒店按实际商家归属并排除房型、其他酒店与重复推广',()=>{
+ const result=sellerPrices({title:'测试酒店'},[
+  {text:'Booking.com\n¥303\n获取价格',ad:true},
+  {text:'经济四人间 - 带共用浴室\n¥220\n访问网站',ad:true},
+  {text:'Booking.com\n,\n¥306\n获取价格',ad:false},
+  {text:'Agoda\n¥289\n访问网站',ad:false},
+  {text:'其他酒店\n¥210\nAgoda\n访问Agoda的网站',ad:true},
+  {text:'测试酒店\n官方网站\n¥425\n访问网站',ad:false}
+ ])
+ assert.deepEqual(result.map(q=>[q.seller,q.price]),[['Booking.com',306],['Agoda',289],['酒店官网',425]])
+ assert.equal(result[0].via,'Google 酒店')
+})
+test('时刻表核对指定年月和日期，能识别次日到达与中转',()=>{
+ const services=[{number:'XX 123',days:[1,7,21,25]}]
+ assert.ok(scheduleSummary('2027-01',services,'2027-01-25',true).matched)
+ assert.ok(!scheduleSummary('2026-12',services,'2027-01-25',false).matched)
+ assert.deepEqual(scheduleSummary('2027-01',services,'2027-01-24',true).nearby,[25,21,7])
+ assert.equal(flightTitle('20:10 – 01:10+1 经停 SZX'),'20:10 – 次日 01:10 经停 深圳 (SZX)')
+})
+test('往返报价与单程报价不能互换，全员税价必须来自页面标注',()=>{
+ const trip={...t,from:'南宁',to:'河内',people:2,childAges:[9]}
+ const fields=['南宁 NNG','河内 HAN','12月30日周四','1月3日周一'].map(value=>({value,label:''}))
+ const body='往返\n3\n价格包含所需税费和 3 名乘客的费用。\n08:30\n16:35\n测试航空 7 小时 NNG–HAN 经停 1 次\n¥1,234'
+ assert.equal(googleResult(trip,fields,body).rows[0].basis,'3 人往返含税价')
+ assert.equal(googleResult(trip,fields,body,'单程').rows.length,0)
+})

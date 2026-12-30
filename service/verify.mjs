@@ -1,6 +1,6 @@
 import {remember} from './recent.mjs'
 import {readFlight} from './flightCheck.mjs'
-import {blocked} from './sources.mjs'
+import {blocked,readHotel} from './sources.mjs'
 import {setTimeout as delay} from 'node:timers/promises'
 
 // A user starts this temporary window. No shared profile, stored cookies or automated challenges.
@@ -38,7 +38,7 @@ export async function verifyFlight(chromium,p,t,res){
     }
     const hint=await page.evaluate(()=>document.body?.innerText.slice(0,800)||'')
     if(!hint||blocked(page.url(),hint,200)){status('请在原站完成验证');continue}
-    const got=await readFlight(page,p,t)
+    const got=await (p.kind===1?readFlight:readHotel)(page,p,t)
     if(got.rows.length){remember(p,t,{...got,at:Date.now()});send('已从原站回读',got.rows);return}
     status(got.status+' · 等待更新')
    }catch{/* A navigation after login can invalidate the current page. */}

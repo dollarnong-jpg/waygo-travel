@@ -17,12 +17,15 @@ export function parseRoute(text,a,b){
  }
  if(options.length)return {...source,options:options.slice(0,3)}
 }
-async function leg(context,a,b){
+async function leg(context,a,b,iso){
  const p=await context.newPage()
  try{
   const response=await p.goto(routeURL(a,b),{waitUntil:'domcontentloaded',timeout:11500})
   await p.getByText(/Stopover options|Flight schedule/i).first().waitFor({timeout:6500}).catch(()=>{})
-  if(response?.ok())return parseRoute(await p.locator('body').innerText({timeout:2500}),a,b)
+  if(!response?.ok())return
+  const route=parseRoute(await p.locator('body').innerText({timeout:2500}),a,b)
+  if(route&&!route.options[0].via)route.schedule=await schedule(p,iso).catch(()=>null)
+  return route
  }catch{}finally{await p.close().catch(()=>{})}
 }
 export async function routeGuide(page,t){
@@ -32,8 +35,60 @@ export async function routeGuide(page,t){
  const deadline=Date.now()+22000
  for(const [a,b] of list){
   if(Date.now()>deadline)break
-  const [out,back]=await Promise.all([leg(page.context(),a,b),leg(page.context(),b,a)])
+  const [out,back]=await Promise.all([leg(page.context(),a,b,t.start),leg(page.context(),b,a,t.end)])
   if(out||back)routes.push({a,b,out,back})
  }
  return {status:routes.length?'已获取航线参考':'暂无航线资料',routes,rows:[]}
+}
+
+// Read the month label and the published operating dates together. Do not
+// apply the current month's schedule to a future trip.
+export function scheduleSummary(month,services,iso,requestedMonthLoaded){
+ const selected=month===iso.slice(0,7)
+ const day=Number(iso.slice(8))
+ const matches=selected?services.filter(s=>s.days.includes(day)):[]
+ const alternatives=selected?services.flatMap(s=>s.days).filter(n=>n!==day):[]
+ const nearby=[...new Set(alternatives)].sort((a,b)=>Math.abs(a-day)-Math.abs(b-day)).slice(0,3)
+ const display=(matches.length?matches:services).slice(0,3)
+ return {month,iso,nearby,matched:!!matches.length,checked:selected&&requestedMonthLoaded,
+  services:display.map(({number,company,depart,arrive})=>({number,company,depart,arrive}))}
+}
+async function schedule(p,iso){
+ const calendar=p.locator('.datepicker').first()
+ const month=async()=>{
+  const cell=calendar.locator('[data-year][data-month]').first()
+  return cell.evaluate(e=>e.dataset.year+'-'+String(Number(e.dataset.month)+1).padStart(2,'0'),null,{timeout:1800})
+ }
+ const read=async()=>p.locator('.schedule-table-body [data-dates]').evaluateAll(rows=>rows.map(row=>{
+  const text=sel=>row.querySelector(sel)?.textContent.trim()
+  return {number:text('.flightno p'),company:text('.airline .text p'),depart:text('.dep p'),arrive:text('.des p'),days:row.dataset.dates.split(',').map(Number)}
+ }).filter(row=>row.number&&row.depart&&row.arrive))
+ const initial=await month(),first=await read()
+ const target=iso.slice(0,7)
+ const fallback=scheduleSummary(initial,first,iso,initial===target)
+ if(initial===target||initial>target)return fallback
+ const next=calendar.locator('[data-action="next"]')
+ try{
+  await next.scrollIntoViewIfNeeded({timeout:2000})
+  await p.waitForLoadState('load',{timeout:4000}).catch(()=>{})
+  await p.waitForTimeout(2000)
+  for(let i=0;i<3;i++){
+   const nextMonth=await next.getAttribute('data-ym')
+   if(!nextMonth||nextMonth>target)break
+   const [year,m]=nextMonth.split('-')
+   const cell=calendar.locator('[data-year="'+year+'"][data-month="'+(Number(m)-1)+'"]').first()
+   for(let k=0;k<2&&!await cell.count();k++){
+    await next.click({timeout:2000})
+    await cell.waitFor({timeout:3900}).catch(()=>{})
+   }
+   if(await month()!==nextMonth)break
+   await p.waitForTimeout(380)
+   if(nextMonth===target){
+    const services=await read()
+    const summary=scheduleSummary(target,services,iso,true)
+    return services.length?summary:{...summary,month:initial,services:fallback.services}
+   }
+  }
+ }catch{}
+ return fallback
 }

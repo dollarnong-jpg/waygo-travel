@@ -13,11 +13,11 @@ const block=(id,bytes)=>[id,...(bytes.length<128?[bytes.length]:[128+bytes.lengt
 const chars=s=>[...new TextEncoder().encode(s)]
 const airport=code=>[8,1,...block(18,chars(code))]
 const leg=(a,b,date)=>block(26,[...block(18,chars(date)),...block(106,airport(a)),...block(114,airport(b))])
-export function flights(t,a,b){
+export function flights(t,a,b,oneWay=false){
  const base='https://www.google.com/travel/flights'
  if(!a||!b)return base+'?q='+encodeURIComponent('Flights from '+t.from+' to '+t.to+' on '+t.start+' returning '+t.end+' for '+party(t))+'&curr=CNY'
  const pax=[...Array(t.people).fill(1),...ages(t).map(v=>v<2?4:v<12?2:1)]
- const data=[8,28,16,2,...leg(a,b,t.start),...leg(b,a,t.end),...pax.flatMap(n=>[64,n]),72,1,112,1,152,1,1]
+ const data=[8,28,16,2,...leg(a,b,t.start),...(oneWay?[]:leg(b,a,t.end)),...pax.flatMap(n=>[64,n]),72,1,112,1,130,1,11,8,...Array(9).fill(255),1,152,1,oneWay?2:1]
  return base+'/search?tfs='+encode(data)+'&hl=zh-CN&curr=CNY'
 }
 export function hotelSearch(t,nights){
