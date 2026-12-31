@@ -1,0 +1,14 @@
+.accounts{max-width:800px;margin:auto;padding:34px 20px 60px}
+.accounts h1{font-size:30px;margin:40px 0 14px}
+.accounts p{font-size:14px;color:var(--muted);line-height:1.8;margin:10px 0}
+.accountActions{background:#f4f7fb;padding:20px;border-radius:20px;margin:25px 0}
+.accountActions h3,.accountActions .row,.clearProfile{display:flex;align-items:center;gap:8px}
+.accountActions .row{margin-top:14px;flex-wrap:wrap}
+.accountActions .primary{font-size:14px;min-height:42px;padding:10px 16px}
+.accountRow{display:grid;grid-template-columns:1fr 150px 120px 65px;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:16px 0}
+.accountRow small,.accountActions small{display:block;font-size:13px;color:var(--muted);margin-top:6px}
+.accountRow span,.clearProfile{font-size:13px;color:var(--muted)}
+.platformLogin{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:#056bc9}
+@media(max-width:640px){.accountRow{grid-template-columns:1fr 1fr}.accountRow .clearProfile{justify-content:center}.accountRow span{text-align:right}}
+
+.accounts .accountActions .primary{max-width:100%}

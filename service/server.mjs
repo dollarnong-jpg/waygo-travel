@@ -1,3 +1,6 @@
+import {translate} from './translation.mjs'
+import {acquire,connected,manage,noteResult} from './accounts.mjs'
+import {localService} from '../src/platforms.js'
 import {remember,history} from './recent.mjs'
 import {verifyFlight} from './verify.mjs'
 import http from 'node:http'
@@ -13,7 +16,7 @@ const port=47431,host='127.0.0.1'
 const origins=new Set(['https://dollarnong-jpg.github.io','http://127.0.0.1:'+port])
 const root=fileURLToPath(new URL('../docs/',import.meta.url))
 const jobs=new Map()
-const wait=[],limit=4
+const wait=[],limit=6,restricted=new WeakSet()
 let active=0,browser,shutdown
 async function getBrowser(){
  if(!browser){
@@ -25,28 +28,31 @@ async function getBrowser(){
 }
 function queue(){
  while(active<limit&&wait.length){
-  const {p,t,done}=wait.shift()
+  const {p,t,done,emit}=wait.shift()
   active++
   clearTimeout(shutdown)
   ;(async()=>{
-   let session,timeout
+   let session,timeout,release,page
    try{
-    const b=await getBrowser()
-    session=await b.newContext({locale:p.name==='FlightConnections'?'en-US':'zh-CN',acceptDownloads:false,permissions:[],serviceWorkers:'block'})
-    timeout=setTimeout(()=>session.close().catch(()=>{}),p.name==='Google Flights'?79000:['FlightConnections','Google 酒店'].includes(p.name)?54000:37000)
-    // Isolated, unsigned browser, no personal cookies or form data.
-    await session.route('**/*',route=>{
+    const lease=await acquire(chromium,p,getBrowser)
+    ;({session,release}=lease)
+    timeout=setTimeout(()=>(lease.profile?page?.close():session.close())?.catch(()=>{}),p.name==='Google Flights'?79000:['FlightConnections','Google 酒店'].includes(p.name)?54000:31000)
+    if(!restricted.has(session)){
+     restricted.add(session)
+     await session.route('**/*',route=>{
       const r=route.request(),u=new URL(r.url())
       const disallowed=u.protocol!=='https:'||/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/.test(u.hostname)
       if(disallowed||['font','media'].includes(r.resourceType()))return route.abort()
       return route.continue()
     })
-    const page=await session.newPage()
+    }
+    page=await session.newPage()
     page.setDefaultTimeout(4200)
-    return await lookup(page,p,t)
+    return await lookup(page,p,t,emit)
    }catch(err){
+    if(err.message==='login')return {status:'正在登录，完成后请重新查价',rows:[]}
     return {status:err.name==='TimeoutError'||/closed/.test(err.message)?'查询超时':'暂时无法连接',rows:[]}
-   }finally{clearTimeout(timeout);await session?.close().catch(()=>{})}
+   }finally{clearTimeout(timeout);await page?.close().catch(()=>{});await release?.().catch(()=>{})}
   })().then(r=>done({...r,at:Date.now()})).finally(()=>{
    active--;queue()
    if(!active)shutdown=setTimeout(async()=>{const current=browser;browser=null;await current?.then(b=>b.close()).catch(()=>{})},60000)
@@ -58,14 +64,26 @@ function check(t){
  const date=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)
  return str(t.from)&&str(t.to)&&typeof t.keyword==='string'&&t.keyword.length<=90&&date(t.start)&&date(t.end)&&days(t)>=2&&days(t)<=91&&Number.isInteger(t.people)&&t.people>=1&&t.people<=16&&Number.isInteger(t.rooms)&&t.rooms>0&&t.rooms<=t.people&&validAges(t)&&t.childAges.length<=16
 }
-function query(p,t,refresh){
+function query(p,t,refresh,notify){
  const key=JSON.stringify([p.kind,p.name,t])
  for(const [k,job] of jobs)if(job.expires<Date.now())jobs.delete(k)
  const old=jobs.get(key)
- if(old&&(!refresh||Date.now()-old.created<(p.kind===1?5000:20000)||!old.finished))return old.promise
+ if(old&&(!refresh||Date.now()-old.created<4000||!old.finished)){
+  if(!old.finished){old.listeners.add(notify);if(old.partial)notify(old.partial)}
+  return old.promise
+ }
  if(wait.length>40)return Promise.resolve({status:'查询队列已满',rows:[],at:Date.now()})
- const job={created:Date.now(),expires:Infinity}
- job.promise=new Promise(done=>{wait.push({p,t,done});queue()}).then(r=>{
+ const job={created:Date.now(),expires:Infinity,listeners:new Set([notify])}
+ const emit=rows=>{
+  if(!rows.length)return
+  job.partial={status:'列表已到，正在核对商家',rows,at:Date.now(),partial:true}
+  for(const listener of job.listeners)listener(job.partial)
+ }
+ job.promise=new Promise(done=>{wait.push({p,t,done,emit});queue()}).then(r=>{
+  job.listeners.clear()
+  if(!r.rows.length&&job.partial)r={...r,rows:job.partial.rows,status:'商户明细未完整返回'}
+  delete job.partial
+  noteResult(p,r)
   remember(p,t,r)
   job.finished=true;job.expires=Date.now()+(r.rows.length||r.routes?.length?600000:p.kind===1?20000:90000)
   return r
@@ -76,6 +94,8 @@ function query(p,t,refresh){
 async function handle(req,res){
  if(req.headers.host!==host+':'+port)return res.writeHead(403).end()
  const origin=req.headers.origin
+ res.setHeader('X-Frame-Options','DENY')
+ if(req.url==='/accounts'&&origin!==localService)return res.writeHead(403).end()
  if(origin&&!origins.has(origin))return res.writeHead(403).end()
  res.setHeader('Cache-Control','no-store')
  if(origin){
@@ -89,15 +109,25 @@ async function handle(req,res){
   return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({service:'waygo',version:2}))
  }
  if(req.method==='GET'){
-  const path=resolve(root,'.'+(req.url==='/'?'/index.html':req.url.split('?')[0]))
+  const pathname=req.url.split('?')[0]
+  const path=resolve(root,'.'+(pathname==='/'?'/index.html':pathname))
   if(!path.startsWith(root)||!(await stat(path).catch(()=>null))?.isFile())return res.writeHead(404).end()
   res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp'})[extname(path)]||'application/octet-stream')
   return res.end(await readFile(path))
  }
- if(!origin||req.method!=='POST'||!['/lookup','/verify'].includes(req.url)||req.headers['content-type']!=='application/json')return res.writeHead(403).end()
+ if(!origin||req.method!=='POST'||!['/lookup','/verify','/accounts','/translate'].includes(req.url)||req.headers['content-type']!=='application/json')return res.writeHead(403).end()
  let body=''
  for await(const buf of req){body+=buf;if(body.length>4096)return res.writeHead(413).end()}
  const data=JSON.parse(body)
+ if(req.url==='/translate'){
+  const text=await translate(data)
+  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({text}))
+ }
+ if(req.url==='/accounts'){
+  const result=await manage(chromium,data)
+  if(!result.error&&['save','forget'].includes(data.action))jobs.clear()
+  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result))
+ }
  const t={...criteria(data),keyword:data.kind===3?(data.keyword??''):''}
  if(!check(t)||![1,2,3,4].includes(data.kind))return res.writeHead(400).end()
  const list=providers(t)[data.kind]
@@ -112,8 +142,8 @@ async function handle(req,res){
   if(!p)return res.writeHead(400).end()
   return verifyFlight(chromium,p,t,res)
  }
- const priority=['FlightConnections','Google Flights','Google 酒店','Headout','Google Maps','维基导游','去哪儿网','抖音','Booking.com','携程旅行','Trip.com','Klook 客路','小红书','Instagram']
- const order=n=>priority.includes(n)?priority.indexOf(n):99
+ const priority=['Google Flights','Google 酒店','携程旅行','去哪儿网','Trip.com','美团','FlightConnections','Headout','Google Maps','维基导游','抖音','Booking.com','Klook 客路','小红书','Instagram']
+ const order=n=>/^Google (Flights|酒店)$/.test(n)?-10:connected(n)?-1:priority.includes(n)?priority.indexOf(n):99
  list.sort((a,b)=>order(a.name)-order(b.name))
  res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'})
  res.flushHeaders()
@@ -126,13 +156,14 @@ async function handle(req,res){
   while(list.length&&!res.destroyed){
    const p=list.shift()
    const reuse=p.kind===4&&p.name==='去哪儿网'
-   const result=await query(reuse?{...p,kind:3}:p,t,data.refresh===true)
+   const send=result=>{if(!res.destroyed)res.write(JSON.stringify({...p,...result})+'\n')}
+   const result=await query(reuse?{...p,kind:3}:p,t,data.refresh===true,send)
    const rows=reuse?result.rows.filter(row=>row.basis==='活动起价').map(({title,url})=>({title,url})):result.rows
    const previous=p.kind===1&&!rows.length?history(p,t):undefined
-   if(!res.destroyed)res.write(JSON.stringify({...p,...result,rows,previous})+'\n')
+   send({...result,rows,previous})
   }
  }
- await Promise.all(Array.from({length:data.kind===1?3:2},worker))
+ await Promise.all(Array.from({length:data.kind<=2?4:2},worker))
  res.end()
 }
 http.createServer((req,res)=>handle(req,res).catch(()=>{if(!res.headersSent)res.writeHead(400);res.end()})).listen(port,host,()=>console.log('Waygo 本机查价服务 http://'+host+':'+port+'/'))

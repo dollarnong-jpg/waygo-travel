@@ -1,3 +1,4 @@
+import hotelCities from './hotelCities.js'
 import {town} from './geography.js'
 import {qunar,ages,flights,hotelSearch,travelers} from './search.js'
 import {pairs,routeURL} from './airports.js'
@@ -21,6 +22,9 @@ export function providers(t){
  const booking=kids.length?'&group_children='+kids.length+kids.map(age=>'&age='+age).join(''):''
  const agoda=kids.length?'&children='+kids.length+'&childAges='+enc(kids.join(',')):''
  const skyscanner=children?'&childrenv2='+enc(kids.filter(a=>a>=2).join('|')):''
+ const townName=city(to)?.name||town(to)?.zh||to.replace(/市$/,'')
+ const cityID=Object.hasOwn(hotelCities,townName)?'&city='+hotelCities[townName]:''
+ const family='&children='+kids.length+'&childages='+enc(kids.join(','))
  const q=qunar(t,a,b)
  let groups=[[],[
  ['去哪儿网',q[1]],
@@ -36,9 +40,9 @@ export function providers(t){
  ['Agoda','https://www.agoda.com/zh-cn/search?textToSearch='+n+'&checkIn='+start+'&checkOut='+end+'&rooms='+rooms+'&adults='+people+'&currency=CNY'+agoda],
  ['Hotels.com','https://www.hotels.com/Hotel-Search?destination='+n+'&startDate='+start+'&endDate='+end+'&adults='+Array.from({length:rooms},(_,i)=>Math.floor(people/rooms)+(i<people%rooms?1:0)).join('%2C')],
  ['爱彼迎','https://www.airbnb.com/s/'+n+'/homes?checkin='+start+'&checkout='+end+'&adults='+people+(kids.length?'&children='+children+'&infants='+infants:'')],
- ['携程旅行','https://hotels.ctrip.com/hotels/list?cityname='+cn+'&checkin='+start+'&checkout='+end+'&adult='+people+'&room='+rooms],
- ['Trip.com','https://www.trip.com/hotels/list?cityName='+n+'&checkin='+start+'&checkout='+end+'&adult='+people+'&room='+rooms],
- ['美团','https://www.meituan.com/s/'+h+'/'],
+ ['携程旅行','https://hotels.ctrip.com/hotels/list?cityname='+cn+'&checkin='+start+'&checkout='+end+'&adult='+people+'&room='+rooms+family+cityID],
+ ['Trip.com','https://www.trip.com/hotels/list?cityName='+n+'&checkin='+start+'&checkout='+end+'&adult='+people+'&room='+rooms+family+cityID],
+ ['美团','https://i.meituan.com/awp/h5/hotel/search/search.html?cityName='+cn+'&checkIn='+start+'&checkOut='+end+'&adult='+people+'&room='+rooms+family],
  ['Google 酒店',hotelSearch(t,days(t)-1)]
  ],[
  ['去哪儿网',q[3]],

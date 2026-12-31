@@ -198,3 +198,43 @@ test('餐厅随行程保存和重排，路线显示用餐说明及指南链接',
  assert.equal(steps[1].source[1],r.url)
  assert.ok(steps[1].activity.includes('未代订'))
 })
+
+import {checkStay,hotelRows} from '../service/directHotels.mjs'
+import {glossary,sourceLanguage} from './language.js'
+import {platforms,providerAccount} from './platforms.js'
+test('酒店对比过滤异常低价、不同入住人数、错误城市或日期',()=>{
+ const trip={...t,people:2,rooms:1,childAges:[9]}
+ const links=['Halalbooking.com\n¥2\n4 位房客','Agoda\n¥1,600\n4 位房客','Trip.com\n¥1,300\n2 位成人和1位儿童','Booking.com\n¥1,870\n3 位房客','携程\n¥1,23'].map(text=>({text:text+'\n获取价格'}))
+ assert.deepEqual(sellerPrices({title:'测试',price:1600},links,trip).map(r=>r.seller),['Trip.com','Booking.com'])
+ const header='东京 12月30日 - 1月3日 1间, 2成人, 1儿童'
+ assert.equal(checkStay(trip,header),'')
+ assert.ok(checkStay(trip,header.replace('东京','上海')))
+ assert.ok(checkStay(trip,header.replace('1儿童','0儿童')))
+ assert.ok(checkStay(trip,header.replace('1月3日','1月4日')))
+ assert.equal(hotelRows(trip,[{title:'住宿名称',values:['¥2'],basis:'每晚'}]).length,0)
+ assert.equal(hotelRows(trip,[{title:'住宿名称',values:['¥828'],basis:'每晚'}])[0].unit,'night')
+})
+test('酒店参数、平台登录分组和翻译中英文原文',()=>{
+ const groups=providers({...t,to:'曼谷',childAges:[9]})
+ const urls=Object.fromEntries(groups[2].map(p=>[p.name,new URL(p.url)]))
+ assert.equal(urls['携程旅行'].searchParams.get('city'),'359')
+ assert.equal(urls['Trip.com'].searchParams.get('childages'),'9')
+ assert.equal(urls['美团'].searchParams.get('checkIn'),t.start)
+ assert.equal(urls['去哪儿网'].searchParams.get('city'),'曼谷')
+ assert.equal(new Set(platforms.map(p=>p.id)).size,platforms.length)
+ for(const p of groups.flat().filter(v=>!['FlightConnections','维基导游'].includes(v.name)))assert.ok(providerAccount(p.name),p.name)
+ assert.equal(glossary('Bangkok Grand Palace and Emerald Buddha – Guided Walking Tour'),'曼谷大皇宫与玉佛寺 – 步行导览')
+ assert.equal(sourceLanguage('สวัสดี'),'th')
+ assert.equal(providerAccount('Google 酒店').id,providerAccount('Google Flights').id)
+})
+
+import {matchesPanel} from '../service/hotelPrices.mjs'
+test('酒店两种价格面板均须匹配酒店与人数，类似酒店不可冒充原酒店',()=>{
+ const stay={people:2,childAges:[9]},hotel={title:'Red Door Heritage Hotel'}
+ for(const title of ['返回酒店列表\n曼谷\n拍那空县\nRed Door Heritage Hotel\n概览价格','Red Door Heritage Hotel\n返回到展示所有结果的列表']){
+  const body=title+'\n退房\n3\n每晚总价格\n所有选项\n类似酒店\n另一家'
+  assert.equal(matchesPanel(body,hotel,stay),true)
+  assert.equal(matchesPanel(body,{title:'另一家'},stay),false)
+  assert.equal(matchesPanel(body,hotel,{people:4}),false)
+ }
+})

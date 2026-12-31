@@ -1,3 +1,4 @@
+import {directHotels} from './directHotels.mjs'
 import {compareHotels} from './hotelPrices.mjs'
 import {routeGuide} from './routes.mjs'
 import {googleWithFallback,readFlight,separateFares} from './flightCheck.mjs'
@@ -23,7 +24,7 @@ export function blocked(url,body,status){
  if(status===403||status===429||status===432)return '平台限制访问'
  if(status>=400)return '页面不可用'
 }
-async function googleHotels(page,t){
+async function googleHotels(page,t,emit){
  if(!matchingDates(await inputs(page),t))return fail('日期未匹配')
  const count=page.locator('button[aria-label^="旅客人数"],[role=button][aria-label^="旅客人数"]').first()
  await count.filter({hasText:new RegExp('^'+travelers(t)+'$')}).waitFor({timeout:4200}).catch(()=>{})
@@ -47,7 +48,9 @@ async function googleHotels(page,t){
  }))
  const rows=quotes.length?quotes.filter((q,i)=>q.price>0&&quotes.findIndex(r=>r.title===q.title)===i):hotels(await text(page))
  if(t.rooms>1)for(const row of rows)row.note='单间展示价，需核对分房与总价'
- return result(await compareHotels(page,t,rows))
+ const clean=list=>list.filter(q=>q.currency!=='CNY'||q.price>=10)
+ emit?.(clean(rows))
+ return result(clean(await compareHotels(page,t,rows,values=>emit?.(clean(values)))))
 }
 async function guide(page,p,t){
  const selectors={
@@ -89,7 +92,7 @@ async function cards(page,p,t,body){
  }
  return result(rows)
 }
-export async function lookup(page,p,t){
+export async function lookup(page,p,t,emit){
  if(p.name==='FlightConnections')return routeGuide(page,t)
  if(p.name==='Google Flights'&&process.env.WAYGO_SERPAPI_KEY){
   const quotes=await inventory(t).catch(()=>[])
@@ -102,14 +105,23 @@ export async function lookup(page,p,t){
   return page.goto(p.url,{waitUntil:'commit',timeout:7000})
  })
  if(resp?.status()>=400)return fail(blocked(page.url(),await text(page).catch(()=>''),resp.status()))
- await page.waitForTimeout(p.name==='Google Flights'?4900:p.kind===4?4300:2900)
+ // Read populated pages as soon as cards or an explicit challenge are visible.
+ await page.waitForFunction(kind=>{
+  const text=document.body?.innerText||''
+  if(/安全验证|人机验证|异常流量|verify you are human|访问验证/i.test(text.slice(0,800)))return true
+  if(kind===2)return document.querySelectorAll('a[aria-label*=" - 价格 "],[data-testid=property-card],[data-selenium=hotel-item],.hotel-card,.hotel-item').length>=2
+  if(kind===1)return /[¥￥]\s*\d/.test(text)&&/\d{1,2}:\d{2}/.test(text)
+  if(kind===3)return /[¥￥$]\s*\d/.test(text)
+  return document.querySelectorAll('a[href*="/video/"],a[href*="/explore/"],a[href*="/note/"],a[href*="/p/"]').length>=4
+ },p.kind,{timeout:p.kind===1?4000:p.kind===4?4200:2900}).catch(()=>{})
+
  const body=await text(page)
  const problem=blocked(page.url(),body,resp?.status())
  if(problem)return fail(problem)
  if(p.kind===1){
   if(p.name==='Google Flights'){
    const answer=await googleWithFallback(page,t)
-   if(answer.rows.length||!answer.status.includes('票价')||blocked(page.url(),await text(page),200))return answer
+   if(answer.rows.length||!/票价|机场选项|未能加载机场/.test(answer.status)||blocked(page.url(),await text(page),200))return answer
    const legs=await separateFares(page,t)
    return legs.length?result(legs):answer
   }
@@ -118,6 +130,10 @@ export async function lookup(page,p,t){
    if(fields.slice(0,4).every(v=>!v.value))return fail('原站搜索框为空，需重新选择机场')
   }
   return readFlight(page,p,t)
+ }
+ if(p.kind===2&&p.name!=='Google 酒店'){
+  if(p.name==='去哪儿网'&&(new URL(page.url()).hostname==='www.qunar.com'||/页面不存在/.test(body)))return fail('原站跳转首页，未提供房价')
+  return directHotels(page,p,t,true,blocked)
  }
  if(p.name==='去哪儿网'){
   if(new URL(page.url()).hostname==='www.qunar.com'||/页面不存在|页面可能不存在/.test(body))return fail('平台未开放结果页')
@@ -147,7 +163,7 @@ export async function lookup(page,p,t){
   if(!visible.includes(t.to)||p.kind===1&&!visible.includes(t.from))return fail('目的地未匹配')
   if(!matchingDates(values,t))return fail('日期未匹配')
  }
- if(p.name==='Google 酒店')return googleHotels(page,t)
+ if(p.kind===2)return readHotel(page,p,t,emit)
  if(p.name==='Headout'){
   await page.waitForFunction(()=>/Original price|Free cancellation|Mobile ticket|Extended validity/.test(document.body.innerText),null,{timeout:7500}).catch(()=>{})
   return result(activities(await text(page)))
@@ -157,11 +173,7 @@ export async function lookup(page,p,t){
  return cards(page,p,t,body)
 }
 
-export async function readHotel(page,p,t){
- if(p.name==='Google 酒店')return googleHotels(page,t)
- const body=await text(page)
- const fields=await inputs(page)
- if(!matchingDates(fields,t))return fail('需确认入住和退房日期')
- if(![body,...fields.map(v=>v.value)].some(v=>v.includes(t.to)))return fail('请核对平台显示的目的地')
- return cards(page,p,t,body)
+export async function readHotel(page,p,t,emit){
+ if(p.name==='Google 酒店')return googleHotels(page,t,emit)
+ return directHotels(page,p,t,false,blocked)
 }

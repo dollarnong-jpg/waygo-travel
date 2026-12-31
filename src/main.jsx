@@ -1,3 +1,5 @@
+import Accounts from './Accounts'
+import {localService,accountsURL} from './platforms'
 import React,{useEffect,useState,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {DayPicker} from 'react-day-picker'
@@ -80,11 +82,11 @@ function App(){
  return <>
  <a href="#content" className="skip" onClick={e=>{e.preventDefault();document.querySelector('main').focus()}}>跳到正文</a>
  <header ref={top}><div className="wrap bar">
- <a href="#home" className="brand"><img src="./mark.svg" alt=""/>Waygo</a>
- <nav>{opts.map(([name,title])=><a href={'#'+name} key={name} className={page===name||(name==='trips'&&active)?'active':''}>{title}</a>)}</nav>
+ <a href="#home" className="brand"><img src="./mark.svg" alt=""/>Waygo <small className="brandCN">远行</small></a>
+ <nav>{opts.map(([name,title])=><a href={'#'+name} key={name} className={page===name||(name==='trips'&&active)?'active':''}>{title}</a>)}<a href={accountsURL} target="_blank" rel="noreferrer">平台登录</a></nav>
  <div className="row tools"><button onClick={()=>show(popup==='currency'?'':'currency')}><Globe size={18}/>{currency}<ChevronDown size={14}/></button><i/><a href="#saved" className={'row '+(isFav?'active':'')} aria-label="我的收藏"><Heart size={20} fill={isFav?'currentColor':'none'}/><span>我的收藏</span></a><button className="hamb" aria-label="菜单" aria-expanded={popup==='menu'} onClick={()=>show(popup==='menu'?'':'menu')}><Menu/></button></div>
  {popup==='currency'&&<div className="popover currencies"><strong>比价显示币种</strong>{['CNY','USD','EUR','JPY','HKD','GBP','THB'].map(k=><button key={k} disabled={!rates[k]} onClick={()=>{setMoney(k);show('')}}>{k} · {new Intl.DisplayNames('zh',{type:'currency'}).of(k)} {currency===k&&<Check size={16}/>}</button>)}<small>{rateDate?'参考汇率 · '+rateDate:'等待在线汇率，当前可用人民币'}</small></div>}
- {popup==='menu'&&<div className="popover mobileNav">{opts.map(([n,t])=><a href={'#'+n} onClick={()=>show('')} key={n}>{t}</a>)}</div>}
+ {popup==='menu'&&<div className="popover mobileNav">{opts.map(([n,t])=><a href={'#'+n} onClick={()=>show('')} key={n}>{t}</a>)}<a href={accountsURL} target="_blank" rel="noreferrer">平台登录</a></div>}
  </div></header>
  <main id="content" tabIndex={-1}>
  {isHome&&<section className="hero"><div data-enter><h1>下一站，去哪里？</h1><p>比价机票、酒店和门票，规划你的专属旅程</p>
@@ -108,4 +110,4 @@ function App(){
  </>
 }
 function Empty({text,go}){return <div className="empty"><BriefcaseBusiness size={38}/><p>{text}</p><button className="primary small" onClick={go}>探索目的地</button></div>}
-createRoot(document.querySelector('#root')).render(<App/>)
+createRoot(document.querySelector('#root')).render(location.origin===localService&&new URLSearchParams(location.search).has('accounts')?<Accounts/>:<App/>)

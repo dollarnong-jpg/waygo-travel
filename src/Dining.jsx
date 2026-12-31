@@ -1,3 +1,4 @@
+import Chinese from './Chinese'
 import React,{useEffect,useState} from 'react'
 import {Utensils,ArrowUpRight} from 'lucide-react'
 import {mapLink,shift,dateLabel,hasPos} from './core'
@@ -33,8 +34,8 @@ export function DiningReport({t,dining}){
  const picks=(dining.rows||[]).filter(r=>!planned.some(p=>p.url===r.url)).slice(0,5)
  if(!planned.length&&!picks.length)return null
  return <section><h3>米其林餐厅</h3>
-  {planned.map(r=><p key={r.url}>D{r.day} · <a href={r.url}>{r.name} ↗</a>　{r.info} · 计划用餐，未代订 · 名单 {r.guideDate}</p>)}
-  {picks.length>0&&<><h4>其他候选</h4>{picks.map(r=><p key={r.url}><a href={r.url}>{r.name} ↗</a>　{details(r)} · {r.local?'':'周边 · '}{r.location}　<a href={mapLink(r.name+' '+r.address)}>地图 ↗</a></p>)}</>}
+  {planned.map(r=><p key={r.url}>D{r.day} · <a href={r.url}><Chinese text={r.name}/> ↗</a>　{r.info} · 计划用餐，未代订 · 名单 {r.guideDate}</p>)}
+  {picks.length>0&&<><h4>其他候选</h4>{picks.map(r=><p key={r.url}><a href={r.url}><Chinese text={r.name}/> ↗</a>　{details(r)} · {r.local?'':'周边 · '}<Chinese text={r.location}/>　<a href={mapLink(r.name+' '+r.address)}>地图 ↗</a></p>)}</>}
   <Source date={dining.date||planned[0]?.guideDate} to={t.to}/>
  </section>
 }
@@ -68,10 +69,10 @@ export default function Dining({t,dining,patch,notify,mode,preview}){
    {found.slice(0,preview?3:size).map(r=>{
     const scheduled=t.stops.findIndex(d=>d.some(p=>p.meal&&p.url===r.url))
     return <article key={r.url}>
-     <div className="row between wrapline"><a className="foodName" href={r.url} target="_blank" rel="noreferrer">{r.name} <ArrowUpRight size={14}/></a>
+     <div className="row between wrapline"><a className="foodName" href={r.url} target="_blank" rel="noreferrer"><Chinese text={r.name} hint="餐厅名称"/> <ArrowUpRight size={14}/></a>
      <strong className={r.tier>0?'red':''}>{award(r.tier)}{r.green?' · 绿星':''}</strong></div>
-     <p>{cuisineName(r.cuisine)}　{'$'.repeat(r.level)}{r.km!==null?'　距参考点直线约 '+r.km.toFixed(1)+' 公里':''}</p>
-     <small>{!r.local&&'周边 · '}{r.address||r.location}</small>
+     <p><Chinese text={r.cuisine} cn={cuisineName(r.cuisine)!==r.cuisine?cuisineName(r.cuisine):''}/>　{'$'.repeat(r.level)}{r.km!==null?'　距参考点直线约 '+r.km.toFixed(1)+' 公里':''}</p>
+     <small>{!r.local&&'周边 · '}<Chinese text={r.address||r.location} hint="餐厅地址"/></small>
      <div className="row between"><a href={mapLink(r.name+' '+r.address)} target="_blank" rel="noreferrer">地图导航 ↗</a>
       {preview?<button className="link" onClick={()=>mode(5)}>安排用餐 ›</button>:<button className="chip" onClick={()=>toggle(r,scheduled)}>{scheduled>=0?'已加入 D'+(scheduled+1)+' · 移除':'+ 加入 D'+(day+1)}</button>}</div>
     </article>

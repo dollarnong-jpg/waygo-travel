@@ -56,3 +56,31 @@
 .stayCost strong{color:#066acd}
 .schedule{border-left:2px solid #a6cdf6;padding-left:10px;margin:10px 0}
 @media(max-width:630px){.seller{grid-template-columns:1fr auto;gap:7px}.seller>div:first-child{grid-column:1/-1}.stayCost{text-align:left}}
+.bi{display:inline-block;max-width:100%;vertical-align:middle;overflow-wrap:anywhere}
+.bi .original,.field .bi .original{display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.4;margin-top:2px;overflow-wrap:anywhere}
+.quoteFrom,.rateType{font-size:12px;color:#476080;font-weight:500;line-height:1.5}
+.quoteFrom{margin-bottom:5px}
+.quoteFrom .bi,.supplierStrip .bi{display:inline}
+.quoteFrom .original{display:inline;margin-left:5px}
+.supplierStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+.supplierStrip>a,.supplierStrip>button{display:flex;flex-direction:column;text-align:left;padding:10px 11px;gap:4px;border:1px solid var(--line);background:white;font-size:13px;border-radius:12px;line-height:1.5;color:inherit;overflow-wrap:anywhere}
+.supplierStrip b{font-weight:600}.supplierStrip>a>span,.supplierStrip>button>span{font-size:12px;color:var(--muted)}
+.supplierStrip button>span,.supplierStrip small{color:#056bc9;font-size:12px}
+.supplierStrip .selected,.supplierStrip button:hover,.supplierStrip a:hover{background:#f1f7ff;border-color:#a8ceff}
+.bi .original{letter-spacing:normal}
+.hotelFilters .active .original{color:inherit}
+.live .platformLogin{margin:14px 0 4px;display:flex;font-size:13px}
+.brandCN{font-size:13px;letter-spacing:1px;font-weight:500}
+.routePin{display:flex;align-items:center;justify-content:center;width:28px;height:28px;color:#fff;background:#0676ed;border:2px solid #fff;font-size:13px;box-shadow:0 2px 5px #14396955;border-radius:50%}
+.routePin>span{position:absolute;top:33px;left:50%;transform:translateX(-50%);max-width:120px;font:600 12px/1.5 system-ui,sans-serif;background:#fffffff0;color:#18324b;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:2px 6px;border-radius:6px;box-shadow:0 1px 5px #34496922}
+.credit{font-size:10px;line-height:1.6;color:var(--muted);margin:4px 0}
+.map.maplibregl-map{height:290px}
+.map .maplibregl-ctrl button{padding:0}
+@media(max-width:750px){.supplierStrip{grid-template-columns:repeat(2,minmax(0,1fr))}.brandCN{display:none}}
+
+.supplierStrip>button,.supplierStrip>a{align-items:flex-start;text-align:left}
+.supplierStrip b .original{font-size:11px}
+.supplierStrip button small{margin:0;line-height:1.4}
+.supplierStrip>a,.supplierStrip>button{padding:9px 10px;gap:2px}
+.quoteFrom .bi .original{display:block}
+@media(max-width:620px){.workspace .summary .platformLogin{font-size:13px}.workspace .summary>.row{gap:7px}.workspace .summary .outline,.workspace .summary .primary{font-size:13px;padding:0 9px;gap:5px}}

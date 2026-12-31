@@ -47,6 +47,7 @@ for folder,pattern in [('src','*.js'),('service','*.mjs')]:
     for file in (project/folder).glob(pattern):
         if not file.name.endswith('.test.js'):
             shutil.copyfile(file,runtime/folder/file.name)
+shutil.copyfile(project/'service/translate.py',runtime/'service/translate.py')
 shutil.copytree(project/'docs',runtime/'docs',dirs_exist_ok=True)
 shutil.copyfile(project/'package.json',runtime/'package.json')
 shutil.copyfile(project/'启动自动查价.command',runtime/'start.command')

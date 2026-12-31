@@ -5,7 +5,7 @@ import {criteria} from '../src/search.js'
 const file=new URL('../.flight-history.local',import.meta.url)
 const records=new Map()
 const ttl=24*3600*1000
-const key=(p,t)=>createHash('sha256').update(JSON.stringify([p.kind===2?'hotel:'+p.name:p.name,criteria(t)])).digest('hex')
+const key=(p,t)=>createHash('sha256').update(JSON.stringify([p.kind===2?'hotel-checked-v2:'+p.name:p.name,criteria(t)])).digest('hex')
 let saving=Promise.resolve()
 function save(){
  const next=JSON.stringify([...records])
