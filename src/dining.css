@@ -10,3 +10,11 @@
 .foodFilters input,.foodFilters select{background:white;color:inherit;border:1px solid var(--line);min-width:0;border-radius:10px;padding:9px;font:inherit;font-size:14px}
 .foodFilters input{flex:1}
 @media(max-width:620px){.foodFilters input{flex-basis:100%}.foodFilters select{flex:1}.food .foodName{font-size:16px}}
+.mealMap{margin:20px 0 16px}
+.mealMap>.row{margin-bottom:12px;font-size:15px}
+.mealCanvas{height:clamp(310px,43vh,460px);border-radius:16px;background:#ebf1f6;isolation:isolate;z-index:0}
+.mealPin{background:#597387;color:#fff;border-radius:50%;box-shadow:0 1px 5px #1a38533b;display:grid;place-items:center;border:2px solid white;font:600 12px system-ui;cursor:pointer}
+.mealPin.star{background:#c62140;font-size:14px}.mealPin.bib{background:#a75e07}.mealPin.cluster{background:#115fb5;font-size:13px}.mealPin.current{outline:4px solid #0c83ff68;z-index:3000!important}
+.mealLegend{display:flex;align-items:center;gap:6px 15px;flex-wrap:wrap;margin:10px 0 6px;color:#536476;font-size:12px}
+.mealLegend span:first-child{color:#ba1837}.mealLegend span:nth-child(2){color:#995408}
+.mealMap>small{font-size:11px}.mealCard{background:#f4f8fc;border-radius:14px;padding:15px;font-size:14px}.mealCard p{margin:7px 0}.mealCard select{max-width:100%;margin-bottom:10px}

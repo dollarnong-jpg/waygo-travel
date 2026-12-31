@@ -23,7 +23,7 @@
 ## 查价及地图
 
 - 携程城市查找使用[国内酒店城市目录](https://hotels.ctrip.com/citylist)和[海外酒店目录](https://hotels.ctrip.com/home/)中列出的城市数字编号。用 scripts/hotelCities.py 从保存的公开目录 HTML 更新。
-- 中文地图使用 [MapLibre GL JS](https://maplibre.org/)、[OpenFreeMap](https://openfreemap.org/)、[OpenMapTiles](https://openmaptiles.org/) 和 [OpenStreetMap](https://www.openstreetmap.org/copyright)。备用底图为 [CARTO](https://carto.com/attributions)。
+- 中文地图使用 [MapLibre GL JS](https://maplibre.org/)、[OpenFreeMap](https://openfreemap.org/)、[OpenMapTiles](https://openmaptiles.org/) 和 [OpenStreetMap](https://www.openstreetmap.org/copyright)。备用底图来自 OpenStreetMap。
 - 公开条目的辅助翻译使用 [MyMemory](https://mymemory.translated.net/)。
 
 - 可选本机翻译使用 [Argos Translate 模型目录](https://github.com/argosopentech/argospm-index)、[CTranslate2](https://github.com/OpenNMT/CTranslate2) 和 [SentencePiece](https://github.com/google/sentencepiece)。

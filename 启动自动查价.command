@@ -9,4 +9,5 @@ done
 for app in "$HOME"/Library/Caches/ms-playwright/chromium-*/chrome-mac-*/"Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"(N); do
  export WAYGO_VISIBLE_CHROME="$app"
 done
+if [[ "${1:-}" == "air" ]]; then exec node service/directServer.mjs; fi
 exec node service/server.mjs

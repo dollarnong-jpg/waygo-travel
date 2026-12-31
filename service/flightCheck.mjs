@@ -156,7 +156,7 @@ export async function separateFares(page,t){
    if(/sorry|captcha/i.test(part.url()))return []
    for(const row of leg.rows){
     const direction=back?'返程':'去程'
-    results.push({...row,url,date:trip.start,direction,legLabel:direction,basis:direction+'单程价',note:'仅含'+direction+'，需另购另一程。请核对全员、行李及退改条款'})
+    results.push({...row,partyBasis:row.basis,url,date:trip.start,direction,legLabel:direction,basis:direction+'单程价',note:'仅含'+direction+'，需另购另一程。请核对全员、行李及退改条款'})
    }
   }catch{}finally{clearTimeout(timer);await part.close().catch(()=>{})}
   return results

@@ -1,10 +1,17 @@
+import {vectorStyle,font,raster,BasemapCredit} from './Basemap'
+import Chinese from './Chinese'
+import {mapLink,dist} from './core'
+import {media} from './Clips'
 import React,{useEffect,useRef,useState} from 'react'
 import {hasPos} from './core'
 import {rendered,translated} from './language'
 import 'maplibre-gl/dist/maplibre-gl.css'
 const markerName=(p,i)=>{const value=rendered(p.name);return /[一-龥]/.test(value)?value:'第 '+(i+1)+' 站'}
-const markerText=(p,i)=>{
- const node=document.createElement('span')
+const markerText=(p,i,pick)=>{
+ const node=document.createElement('button')
+ node.type='button'
+ node.setAttribute('aria-label','第 '+(i+1)+' 站 '+p.name+'，查看简介与图片')
+ node.addEventListener('click',event=>{event.stopPropagation();pick(i)})
  node.className='routePin'
  const number=document.createElement('b')
  number.textContent=i+1
@@ -16,29 +23,21 @@ const markerText=(p,i)=>{
  return node
 }
 async function vector(el,points,dispose){
- const [module,r]=await Promise.all([import('maplibre-gl'),fetch('https://tiles.openfreemap.org/styles/liberty',{signal:AbortSignal.timeout(6500)})])
- if(!r.ok)throw Error()
- const style=await r.json()
- const gl=module.default
- for(const layer of style.layers){
-  if(!layer.layout?.['text-field']||layer.id.includes('shield'))continue
-  // Native vector labels when available. Never display a guessed translation of a street.
-  layer.layout['text-field']=['coalesce',['get','name:zh-Hans'],['get','name:zh'],['get','name_zh'],['get','name:zh-Hant'],'']
- }
+ const [{default:gl},style]=await Promise.all([import('maplibre-gl'),vectorStyle()])
  if(dispose.closed)return
- const map=new gl.Map({container:el,style,attributionControl:false,localIdeographFontFamily:'PingFang SC,Microsoft YaHei,sans-serif',locale:{'NavigationControl.ZoomIn':'放大','NavigationControl.ZoomOut':'缩小','Map.Title':'行程地图'},dragRotate:false,pitchWithRotate:false})
+ const map=new gl.Map({container:el,style,attributionControl:false,localIdeographFontFamily:font,locale:{'NavigationControl.ZoomIn':'放大','NavigationControl.ZoomOut':'缩小','Map.Title':'行程地图'},dragRotate:false,pitchWithRotate:false})
  dispose.now=()=>map.remove()
  map.scrollZoom.disable()
  map.addControl(new gl.NavigationControl({showCompass:false}),'top-left')
  const coords=points.flatMap((p,i)=>{
   if(!hasPos(p))return []
-  const pos=[p.lng,p.lat],marker=markerText(p,i)
+  const pos=[p.lng,p.lat],marker=markerText(p,i,dispose.pick)
   new gl.Marker({element:marker,anchor:'center'}).setLngLat(pos).addTo(map)
   return [pos]
  })
  const bounds=new gl.LngLatBounds(coords[0],coords[0])
  coords.forEach(pos=>bounds.extend(pos))
- map.fitBounds(bounds,{padding:42,maxZoom:15,duration:0})
+ map.fitBounds(bounds,{padding:54,maxZoom:15,duration:0})
  await new Promise((resolve,reject)=>{
   const timer=setTimeout(reject,11000)
   map.once('load',()=>{clearTimeout(timer);resolve()})
@@ -53,22 +52,24 @@ async function simple(el,points,dispose){
  const map=L.map(el,{scrollWheelZoom:false,attributionControl:false,zoomControl:false})
  dispose.now=()=>map.remove()
  L.control.zoom({zoomInTitle:'放大',zoomOutTitle:'缩小'}).addTo(map)
- L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',{maxZoom:18}).addTo(map)
+ raster(L,map)
  const coords=[]
  points.forEach((p,i)=>{
   if(!hasPos(p))return
   const pos=[p.lat,p.lng];coords.push(pos)
-  L.marker(pos,{title:p.name,icon:L.divIcon({className:'routeSimple',html:markerText(p,i),iconSize:[28,28]})}).addTo(map)
+  L.marker(pos,{title:p.name,icon:L.divIcon({className:'routeSimple',html:markerText(p,i,dispose.pick),iconSize:[28,28]})}).addTo(map)
  })
  L.polyline(coords,{color:'#0578ee',weight:3,dashArray:'6 7'}).addTo(map)
  map.fitBounds(coords,{padding:[40,40],maxZoom:15})
 }
-export default function RouteMap({points}){
+export default function RouteMap({points,city}){
+ const [focus,pick]=useState(null)
  const ref=useRef(),[fallback,setFallback]=useState(false)
  const key=JSON.stringify(points.map(p=>[p.name,p.lat,p.lng]))
  useEffect(()=>{
+  pick(null)
   if(!points.some(hasPos))return
-  const el=ref.current,dispose={closed:false}
+  const el=ref.current,dispose={closed:false,pick}
   setFallback(false)
   vector(el,points,dispose).catch(()=>{
    if(dispose.closed)return
@@ -78,5 +79,40 @@ export default function RouteMap({points}){
   return()=>{dispose.closed=true;dispose.now?.()}
  },[key])
  if(!points.some(hasPos))return null
- return <><div className="map" ref={ref}/><div className="credit">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">开放街图 OpenStreetMap</a> · {fallback?<a href="https://carto.com/attributions" target="_blank" rel="noreferrer">制图 CARTO</a>:<><a href="https://openfreemap.org" target="_blank" rel="noreferrer">开放地图 OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noreferrer">开放瓦片 OpenMapTiles</a></>}</div></>
+ return <><div className="map" ref={ref}/>{points[focus]&&<Place key={city+points[focus].name} p={points[focus]} city={city} close={()=>pick(null)}/>}<div className="credit">{fallback?<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">地图 © 开放街图 OpenStreetMap</a>:<BasemapCredit/>}</div></>
+}
+
+async function wiki(p,city,signal){
+ const params=new URLSearchParams({action:'query',origin:'*',format:'json',prop:'coordinates|pageimages|info',inprop:'url',pithumbsize:480,redirects:1,converttitles:1,titles:p.name+' ('+city+')|'+p.name})
+ const r=await fetch('https://zh.wikipedia.org/w/api.php?'+params,{signal})
+ const pages=(await r.json()).query?.pages||{}
+ for(const article of Object.values(pages)){
+  const c=article.coordinates?.[0]
+  if(c&&article.thumbnail?.source&&dist(p,{lat:c.lat,lng:c.lon})<2)return {photo:article.thumbnail.source,url:article.fullurl,source:'维基百科'}
+ }
+}
+function Place({p,city,close}){
+ const [image,set]=useState(),[backup,save]=useState()
+ useEffect(()=>{
+  const c=new AbortController()
+  const signal=AbortSignal.any([c.signal,AbortSignal.timeout(18000)])
+  const requests=[media('sight',city,p.name,signal).then(r=>{
+   const hit=r.rows.find(v=>v.photo&&dist(v,p)<2)
+   if(hit)return {...hit,source:'谷歌地图'}
+  }),wiki(p,city,signal)]
+  let first=false
+  Promise.all(requests.map(r=>r.then(v=>{
+   if(!v||c.signal.aborted)return
+   if(first)save(v)
+   else {first=true;set(v)}
+  }).catch(()=>{}))).then(()=>{if(!c.signal.aborted&&!first)set(null)})
+  return()=>c.abort()
+ },[p.name,city])
+ return <article className="pointCard" aria-live="polite">
+  <div className="row between"><b><Chinese text={p.name}/></b><button className="link" aria-label="关闭景点简介" onClick={close}>关闭</button></div>
+  <small>{p.range} · 约 {p.minutes} 分钟</small>
+  {image||backup?<a target="_blank" rel="noreferrer" href={(image||backup).url}><img referrerPolicy="no-referrer" src={(image||backup).photo} alt={p.name} onError={()=>{if(image)set(null);else save(null)}}/><small>照片来源 · {(image||backup).source} ↗</small></a>:<small>{image===undefined?'正在查找景点照片…':'暂未取得可核对的照片'}</small>}
+  <p><Chinese text={p.activity} local={!p.source}/></p>
+  <a className="link" target="_blank" rel="noreferrer" href={mapLink(city+' '+p.name)}>地图详情与更多照片 ↗</a>
+ </article>
 }

@@ -15,7 +15,7 @@ export default function Supply({kind,sources,state,items,pending,offline,fmt,rat
     const result=state[n],direct=rows.some(q=>!q.via)
     const best=rows.filter(q=>rates[q.currency]).sort((a,b)=>a.price/rates[a.currency]-b.price/rates[b.currency])[0]
     const status=result?.status||(pending?'正在查询':'未连接')
-    const label=/登录|验证/.test(status)?'待登录验证 ↗':/超时/.test(status)?'超时':pending&&!result?'查询中':offline?'服务未连接':/原站跳转首页/.test(status)?'原站未返回':/目的地/.test(status)?'城市未匹配':/搜索框为空/.test(status)?'机场未带入':status
+    const label=/登录|验证/.test(status)?'待登录验证 ↗':/超时/.test(status)?'超时':pending&&!result?'查询中':offline?'服务未连接':/原站跳转首页/.test(status)?'原站未返回':/目的地/.test(status)?'城市未匹配':/搜索框为空/.test(status)?(n==='去哪儿网'?'请用客户端查价':'机场未带入'):status
     const content=<><b><Chinese text={n} cn={platformCN(n)}/></b><span>{rows.length?(direct?'原站':'转引')+' · '+rows.length+' 条':label}</span>
       {best&&rows.every(r=>r.basis===best.basis)&&<small>{kind===2&&best.unit==='night'?'每晚 ':kind===1&&best.direction?'单程 ':''}{fmt(best.price/rates[best.currency])} 起</small>}</>
     return rows.length?<button key={n} className={filter===n?'selected':''} onClick={()=>choose(filter===n?'':n)}>{content}</button>:

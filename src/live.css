@@ -93,3 +93,17 @@
 .legQuote{display:grid;gap:1px;font-size:12px;padding:4px 0}
 .legQuote strong{font-size:15px;color:#0864cb}
 @media(max-width:610px){.legRow{grid-template-columns:1fr;gap:0}.legRow>div:last-child{text-align:left}}
+.official{padding:16px;margin:14px 0;background:#f5f9ff;border-radius:15px;font-size:14px}
+.airChecks{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;color:#475f7a;font-size:12px}
+.airChecks a:hover,.official small a{color:#066adb}
+.live[id]{scroll-margin-top:88px}
+.stayMap{margin:12px 0;font-size:14px}
+.stayMap .outline{color:#0565ce;min-height:36px;padding:6px 14px;font-size:14px;gap:6px}
+.stayCanvas{height:340px;z-index:0;border-radius:14px;background:#e9f2fa}
+.stayPin{display:grid;place-items:center}
+.stayPin b{white-space:nowrap;font-size:13px;background:white;box-shadow:0 2px 9px #10275644;padding:4px 9px;border-radius:18px;color:#075dc1;border:1px solid #0d6ce5}
+.stayPin.current b,.stayPin:hover b{color:white;background:#076de0}
+.stayMap select{min-width:0;flex:1;padding:10px;border:1px solid var(--line);border-radius:12px;background:white}
+.stayDetail{padding:14px;background:#f3f8ff;border-radius:14px;margin:12px 0}
+.stayMap>.row{margin:10px 0}
+.leaflet-container>.localBase{position:absolute;inset:0;pointer-events:none;z-index:0}

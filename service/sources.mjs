@@ -1,3 +1,4 @@
+import {metric,highlights,original} from '../src/media.js'
 import {ctripTours} from './packages.mjs'
 import {referenceFares} from './airPrice.mjs'
 import {directHotels} from './directHotels.mjs'
@@ -57,9 +58,21 @@ async function googleHotels(page,t,emit){
 async function guide(page,p,t){
  const selectors={
   '抖音':'a[href*="/video/"],a[href*="/note/"]',
-  'Google Maps':'a[href*="/maps/place/"]','小红书':'a[href*="/explore/"]',
-  'Instagram':'a[href*="/p/"]','Google 搜索':'a:has(h3)',
+  'Google Maps':'a[href*="/maps/place/"]','小红书':'a[href*="/explore/"],a[href*="/search_result/"]',
+  'Instagram':'a[href*="/reel/"],a[href*="/p/"]','Google 搜索':'a:has(h3)',
   '马蜂窝':'a[href*="/i/"]','大众点评':'a[href*="/shop/"]'
+ }
+ if(['抖音','Instagram','小红书'].includes(p.name)){
+  const list=await page.locator(selectors[p.name]).evaluateAll(els=>els.filter(a=>a.getClientRects().length).slice(0,36).map(a=>{
+   const el=a.closest('section.note-item,li,article,[data-e2e="search-card"]')||a
+   const img=a.querySelector('img')
+   const text=el.innerText||a.ariaLabel||''
+   const label=(el.querySelector('.title,[data-e2e="video-desc"]')?.innerText||img?.alt||a.ariaLabel||text.split('\n').find(v=>v.trim().length>6&&!/^[\d:.\s万]+$/.test(v))||'').trim()
+   const likes=el.querySelector('.like-wrapper .count,[data-e2e="video-like-count"]')?.innerText||text.match(/([\d.,]+[万亿KkMm]?)\s*(?:次点赞|个赞|likes\b)/i)?.[1]
+   const views=text.match(/([\d.,]+[万亿KkMm]?)\s*(?:次播放|次观看|views\b)/i)?.[1]
+   return {title:label.slice(0,130),url:a.href,likes,views,description:label.slice(0,300),video:/\/(video|reel)\//.test(a.href)||!!el.querySelector('video,.play-icon')}
+  }))
+  return result(list.filter((q,i)=>q.title&&original(q.url)&&list.findIndex(r=>r.url===q.url&&r.title)===i).map(q=>({title:q.title,url:q.url,likes:metric(q.likes),views:metric(q.views),summary:highlights(q),video:q.video})))
  }
  const list=await page.locator(selectors[p.name]).evaluateAll(els=>els.filter(a=>a.getClientRects().length&&!a.closest('[role=article]')?.innerText?.includes('赞助商')).slice(0,18).map(a=>({
   title:(a.innerText||a.ariaLabel||a.querySelector('img')?.alt||'').trim().split('\n')[0].slice(0,90),
@@ -132,7 +145,7 @@ export async function lookup(page,p,t,emit){
   }
   if(p.name==='去哪儿网'){
    const fields=await inputs(page)
-   if(fields.slice(0,4).every(v=>!v.value))return fail('原站搜索框为空，需重新选择机场')
+   if(fields.slice(0,4).every(v=>!v.value))return fail('网页版未返回，请在去哪儿客户端查价')
   }
   return readFlight(page,p,t)
  }

@@ -1,3 +1,4 @@
+import './directServer.mjs'
 import {packages,packageSources} from './packages.mjs'
 import {translate} from './translation.mjs'
 import {acquire,connected,manage,noteResult,revision} from './accounts.mjs'
@@ -108,7 +109,7 @@ async function handle(req,res){
  }
  if(req.method==='OPTIONS')return res.writeHead(204).end()
  if(req.method==='GET'&&req.url==='/health'){
-  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({service:'waygo',version:3,revision}))
+  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({service:'waygo',version:4,revision}))
  }
  if(req.method==='GET'){
   const pathname=req.url.split('?')[0]

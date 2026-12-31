@@ -1,6 +1,6 @@
 import {city} from './places.js'
 import {ages} from './search.js'
-import {dist,hasPos,days} from './core.js'
+import {dist,hasPos,days,optimize} from './core.js'
 
 export const bangkokSources=[
  ['曼谷市旅游局 · 王城导览','https://cms-visit.bangkok.go.th/uploads/BKK_Sketch_i_Dea_AW_Rattanakosin_EN_Layout_003_Text_D_3_26_07_03_82022ac03d.pdf#page=18'],
@@ -115,4 +115,25 @@ export function combine(t,items){
   unique.push(p)
  }
  return unique
+}
+
+// Changing the daily limit fills the day in view first. Keep custom stops
+// ahead of suggestions and preserve the original date of every meal.
+export function regroup(t,pace,day=0){
+ const current=t.stops.flat().filter(p=>!p.meal)
+ const candidates=[...current,...catalog(t),...(t.reserve||[])]
+ const seen=new Set()
+ const unique=candidates.filter(p=>!seen.has(p.name)&&seen.add(p.name))
+ const pool=unique.slice(0,pace*t.stops.length)
+ const result=t.stops.map(a=>a.filter(p=>p.meal))
+ const order=result.map((_,i)=>i).sort((a,b)=>Number(b===day)-Number(a===day))
+ order.forEach((idx,i)=>{
+  const count=i===0?Math.min(pace,pool.length):Math.min(pace,Math.ceil(pool.length/(order.length-i)))
+  if(!count)return
+  const seed=t.stops[idx].find(p=>pool.includes(p))
+  const first=pool.splice(seed?pool.indexOf(seed):0,1)[0]
+  if(hasPos(first))pool.sort((a,b)=>(hasPos(a)?dist(a,first):Infinity)-(hasPos(b)?dist(b,first):Infinity))
+  result[idx].unshift(...optimize([first,...pool.splice(0,count-1)]))
+ })
+ return {pace,stops:result,reserve:unique.slice(pace*result.length),edited:true}
 }

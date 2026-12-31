@@ -1,3 +1,6 @@
+import {Clips} from './Clips'
+import {conflicts,saveOffer} from './budget'
+import CostBar from './CostBar'
 import Chinese from './Chinese'
 import {accountsURL} from './platforms'
 import {platformCN} from './language'
@@ -8,7 +11,7 @@ import React,{useState,useEffect,useRef} from 'react'
 import {ArrowLeft,ArrowUpRight,ChevronDown,ChevronUp,Check,CirclePlus,Download,Edit3,MapPin,Plus,Printer,Route,Trash2,X,Navigation,SlidersHorizontal,ClipboardList,RefreshCw,Globe,CalendarDays,ExternalLink} from 'lucide-react'
 import {ages,criteria,party,travelers} from './search'
 import {city} from './places'
-import {routeDay,catalog as allPlaces} from './itinerary'
+import {routeDay,regroup,catalog as allPlaces} from './itinerary'
 import Dining,{useDining,DiningReport} from './Dining'
 import {withMeals} from './meals'
 import LiveResults from './LiveResults'
@@ -23,12 +26,15 @@ function Modal({title,close,children}){
 }
 function Quote({init,t,close,patch,rates,notify}){
  const [q,set]=useState({kind:1,name:'',title:'',unit:'all',selected:false,booked:false,price:'',date:t.start,url:'',currency:'CNY',memo:'',...init})
+ const [replace,toggle]=useState(true)
+ const clashes=t.offers.filter(o=>conflicts(o,q))
  const field=k=>({value:q[k],onChange:e=>set({...q,[k]:e.target.value})})
  function submit(e){
  e.preventDefault()
  if(!q.name.trim()||!q.title.trim()||q.url&&!cleanURL(q.url)||!rates[q.currency])return notify('请检查平台、项目、汇率和链接')
  const item={...q,id:q.id||crypto.randomUUID(),name:q.name.trim(),title:q.title.trim(),url:cleanURL(q.url),price:Number(q.price)/rates[q.currency],original:Number(q.price),rate:rates[q.currency],stamp:new Date().toLocaleString('zh-CN')}
- patch({offers:[...t.offers.filter(o=>o.id!==item.id),item]});notify('已保存报价');close()
+ if(replace&&clashes.some(o=>o.booked))return notify('已有预约，请先更改原预约标记，或选择同时计入')
+ patch(current=>({offers:saveOffer(current.offers,item,replace)}));notify('已保存报价，行程费用已更新');close()
  }
  return <Modal title={q.id?'编辑报价与预约':'添加平台报价'} close={close}><form className="editor" onSubmit={submit}>
  <label>类别<select value={q.kind} onChange={e=>set({...q,kind:+e.target.value,unit:'all'})}>{[1,2,3].map(i=><option key={i} value={i}>{categories[i]}</option>)}</select></label>
@@ -36,19 +42,21 @@ function Quote({init,t,close,patch,rates,notify}){
  <label className="full">项目名称<input required {...field('title')} placeholder={['','航班号、舱位及行李条件','酒店名、房型及退订条件','景点名、票种与入场时间'][q.kind]}/></label>
  <label>{q.sourceAt?'平台金额（请核对税费）':'含税金额'}<input type="number" min="0" max="100000000" step=".01" required {...field('price')}/></label>
  <label>币种<select {...field('currency')}>{[...new Set([...Object.keys(rates),q.currency])].map(c=><option key={c}>{c}</option>)}</select></label>
- <label>计价方式<select {...field('unit')}>{Object.entries(units).filter(([k])=>k==='all'||(q.kind===2?k==='night':k==='person'||ages(t).length>0&&['adult','child'].includes(k))).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+ <label>计价方式<select {...field('unit')}>{Object.entries(units).filter(([k])=>k==='all'||(q.kind===2?k==='night':k==='person'||k==='adult'||ages(t).length>0&&k==='child')).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
  <label>使用日期<input type="date" min={t.start} max={t.end} required {...field('date')}/></label>
  {q.kind!==2&&ages(t).length>0&&<small className="full">同行有 {ages(t).length} 名儿童。成人和儿童不同价时可分别添加，如各儿童票价不同请直接填全程总价。</small>}
  <label className="full">预订链接<input type="url" {...field('url')} placeholder="https://…"/></label>
  <label className="full">预约备注<input {...field('memo')} placeholder="出发时间、地址、取消政策等（选填）"/></label>
  <label className="check"><input type="checkbox" checked={q.selected} disabled={q.booked} onChange={()=>set({...q,selected:!q.selected})}/>加入攻略</label>
  <label className="check"><input type="checkbox" checked={q.booked} onChange={()=>set({...q,booked:!q.booked,selected:true})}/>已在平台预约</label>
+ {clashes.length>0&&<label className="full">已有{categories[q.kind]}方案<select value={replace?'replace':'add'} onChange={e=>toggle(e.target.value==='replace')}><option value="replace">替换原方案，保留原报价记录</option><option value="add">同时计入，累加金额</option></select></label>}
+ {q.direction&&<small className="full">仅含{q.direction} · {q.memo}</small>}
  <small className="full">仅记录已完成的预约，不代下单。请勿填写证件号或付款信息。</small>
  <button className="primary full">保存报价</button></form></Modal>
 }
 function Planner({t,patch,notify,findTickets}){
- const [day,setDay]=useState(0),[word,type]=useState(''),[coord,setCoord]=useState('')
- const info=routeDay(t,day),pts=t.stops[day],catalog=allPlaces(t),rest=catalog.filter(p=>!t.stops.flat().some(s=>s.name===p.name))
+ const [undo,remember]=useState(null),[day,setDay]=useState(0),[word,type]=useState(''),[coord,setCoord]=useState('')
+ const info=routeDay(t,day),pts=t.stops[day],base=allPlaces(t),catalog=[...base,...(t.reserve||[]).filter(p=>!base.some(a=>a.name===p.name))],rest=catalog.filter(p=>!t.stops.flat().some(s=>s.name===p.name))
  function update(next){patch({stops:t.stops.map((v,i)=>i===day?next:v),edited:true})}
  function add(e){e.preventDefault();const name=word.trim();if(!name)return
  let [lat,lng]=coord.split(/[,， ]+/).map(Number)
@@ -58,9 +66,15 @@ function Planner({t,patch,notify,findTickets}){
  function reorder(i,k){const a=[...pts];a.splice(i+k,0,a.splice(i,1)[0]);update(a)}
  function move(i,d){const stops=t.stops.map(a=>[...a]);stops[d].push(...stops[day].splice(i,1));patch({stops,edited:true})}
  return <section className="box planner">
- <div className="row between wrapline"><h3>每日路线</h3>{catalog.length>0&&<label>每日景点上限 <select value={t.pace} onChange={e=>{if(t.edited&&!confirm('按景点库重新规划，将替换手动调整的路线，是否继续？'))return;const pace=+e.target.value;patch({pace,stops:withMeals(plan(catalog,days(t),pace),t.stops),edited:false});setDay(0)}}>{[2,3,4,5].map(p=><option key={p}>{p}</option>)}</select></label>}</div>
+ <div className="row between wrapline"><h3>每日路线</h3>{catalog.length>0&&<label>每日景点上限 <select aria-label="每日景点上限" value={t.pace} onChange={e=>{
+  const next=regroup(t,+e.target.value,day)
+  remember({pace:t.pace,stops:t.stops,reserve:t.reserve,edited:t.edited,after:next.stops})
+  patch(next)
+  notify('已重排 '+next.stops.length+' 天 · 当天 '+next.stops[day].filter(p=>!p.meal).length+' 站'+(next.reserve.length?' · '+next.reserve.length+' 站待安排':''))
+ }}>{[2,3,4,5].map(p=><option key={p}>{p}</option>)}</select></label>}</div>
  <p className="muted">{city(t.to)?.tip||(t.discovered?.length?'按景点位置分组，可在下方调整游览顺序和日期。':t.loading?'正在通过维基百科查找周边景点…':t.wiki?'候选景点来自中文维基百科，请出发前核对。':'可从地图查找景点后手动添加，填写坐标即可参与距离排序。')}</p>
- <div className="dayTabs">{t.stops.map((_,i)=><button key={i} className={day===i?'on':''} onClick={()=>setDay(i)}>D{i+1} · {dateLabel(shift(t.start,i))}</button>)}</div>
+ <div className="dayTabs">{t.stops.map((_,i)=><button key={i} className={day===i?'on':''} onClick={()=>setDay(i)}>D{i+1} · {dateLabel(shift(t.start,i))} · {t.stops[i].filter(p=>!p.meal).length}站</button>)}</div>
+ <div className="paceNote" aria-live="polite">当天 {pts.filter(p=>!p.meal).length} / {t.pace} 个景点 · 调整后优先排满当天，用餐另计。{rest.length?'还有 '+rest.length+' 个候选地点。':pts.filter(p=>!p.meal).length<t.pace?'候选景点已全部安排。':''}{undo&&undo.after===t.stops&&<button className="link" onClick={()=>{const {after,...prior}=undo;patch(prior);remember(null)}}>撤销重排</button>}</div>
  <div className="dayHead"><h4>{info.title}</h4><small>以下为建议当地时间，出发前请核对营业及预约时段。{info.note}</small></div>
  <div className={'routeGrid '+(pts.some(hasPos)?'withMap':'')}><div>
  {info.steps.map((step,i)=><div key={i} className="timeline">
@@ -81,23 +95,23 @@ function Planner({t,patch,notify,findTickets}){
  <form onSubmit={add} className="addStop"><input value={word} onChange={e=>type(e.target.value)} placeholder="添加景点或酒店" aria-label="景点名" required/><input value={coord} onChange={e=>setCoord(e.target.value)} placeholder="纬度,经度（选填）" aria-label="坐标"/><button className="round" aria-label="加入路线"><Plus size={18}/></button></form>
  {rest.length>0&&<div className="row wrapline">{rest.map(p=><button key={p.name} className="chip" onClick={()=>update([...pts,p])}>+ <Chinese text={p.name} local={!p.source}/></button>)}</div>}
  </details>
- <div className="row wrapline" style={{marginTop:16}}><a className="link" href={directions(pts,t.to)} target="_blank" rel="noreferrer"><Navigation size={16}/>谷歌地图导航</a>{pts.filter(hasPos).length>=3&&<button className="link" onClick={()=>{update(optimize(pts));notify('已按直线距离排序，无坐标地点排在最后')}}><Route size={16}/>优化顺序</button>}</div>
+ <div className="routeActions"><a className="primary" href={directions(pts,t.to)} target="_blank" rel="noreferrer"><Navigation size={16}/>谷歌地图导航</a>{pts.filter(hasPos).length>=3&&<button className="outline" onClick={()=>{update(optimize(pts));notify('已按直线距离排序，无坐标地点排在最后')}}><Route size={16}/>优化顺序</button>}</div>
  <small>{pts.length>1&&pts.every(hasPos)?'直线合计 '+length(pts).toFixed(1)+' 公里。':''}仅有坐标的地点参与估算，实际路程和开放时间请另行核对。</small></div>
- <div className="mapSide"><MapView points={pts}/>{pts.some(hasPos)&&<small>编号为游览顺序，虚线连接景点。实际交通请点分段导航。</small>}
+ <div className="mapSide"><MapView points={info.steps} city={t.to}/>{pts.some(hasPos)&&<small>点击编号看简介和照片，虚线表示游览顺序。</small>}
  {pts.length>0&&<div className="dayOutline">{pts.map((p,i)=><span key={i}>{i+1}. <Chinese text={p.name} local={!p.source}/></span>)}</div>}</div></div>
  </section>
 }
 function MarketReport({t}){
  const rows=[1,2,3].flatMap(kind=>Object.values(t.market?.[kind]||{}).flatMap(list=>
   list.filter(r=>(kind!==2||r.currency!=='CNY'||r.price>=10)&&(kind!==3||r.keyword===(t.keyword||''))).sort((a,b)=>Number(!!b.seller)-Number(!!a.seller)||a.price-b.price).slice(0,kind===2?15:3).map(r=>({...r,kind}))))
- return rows.length?<><h3>自动查价记录</h3><p>各平台最近返回的部分候选项目，仅供比较，未选用的项目不计入预算。</p>
+ return rows.length?<><h3>自动查价记录</h3><p>各平台最近返回的部分候选项目，仅供比较，选用后按确认的计价方式计入费用。</p>
  {rows.map((r,i)=><p key={i}>{categories[r.kind]} · <a href={cleanURL(r.url)}><Chinese text={r.name}/> ↗</a>{r.via&&'（经 '+platformCN(r.via)+(r.ad?' · 推广':'')+'）'} · <Chinese text={r.kind===1?flightTitle(r.title):r.title}/> · {r.price} {r.currency}（{r.basis}） · {new Date(r.at).toLocaleString('zh-CN')}</p>)}</>:null
 }
-function Report({t,fmt,dining}){
+function Report({t,fmt,dining,rates}){
  const selected=chosen(t),totalSelected=selected.reduce((v,q)=>v+total(q,t),0)
  return <article className="report">
  <h2>{t.to} · {days(t)} 天旅行攻略</h2><p>{t.from} → {t.to}　{t.start} 至 {t.end}　{party(t)} · {t.rooms} 间房 · {days(t)-1} 晚</p>
- <h3>预算与预约</h3><p>已选项目合计　<strong>{selected.length?fmt(totalSelected):'待补充'}</strong>　已预约 {selected.filter(q=>q.booked).length} / {selected.length} 项</p>
+ <CostBar report {...{t,rates,fmt}}/><h3>预算与预约</h3><p>已选项目合计　<strong>{selected.length?fmt(totalSelected):'待补充'}</strong>　已预约 {selected.filter(q=>q.booked).length} / {selected.length} 项</p>
  {[1,2,3].map(k=><section key={k}><h4>{categories[k]}</h4>{selected.filter(q=>q.kind===k).map(q=><p key={q.id}>{q.date} · <Chinese text={q.title} local/>　{fmt(total(q,t))}　{q.booked?'已预约':'待预约'}　{q.url?<a href={q.url}><Chinese text={q.name} local/> ↗</a>:q.name}<br/>{q.memo}</p>)}{!selected.some(q=>q.kind===k)&&<p>尚未选择 · <a href={providers(t)[k][k===3?0:1].url}>去查询 ↗</a></p>}</section>)}
  <DiningReport {...{t,dining}}/>
  <MarketReport t={t}/>
@@ -106,8 +120,8 @@ function Report({t,fmt,dining}){
  {t.stops.map((pts,i)=><section key={i}><h4>D{i+1}　{shift(t.start,i)}　<a href={directions(pts,t.to)}>地图导航 ↗</a></h4><p>{pts.map(p=>p.name).join(' → ')||'自由活动'}</p>{routeDay(t,i).steps.map((s,j)=><div key={j} className="reportStep">{s.transfer&&<p>转场建议　<Chinese text={s.transfer} local/> <a href={directions(pts.slice(j-1,j+1),t.to)}>分段导航 ↗</a></p>}<p><strong>{s.range}　<Chinese text={s.name} local={!s.source}/></strong>　约 {s.minutes} 分钟</p><p><Chinese text={s.activity} local={!s.source||s.meal}/> {s.experience&&<a href={cleanURL(s.experience.url)}><Chinese text={s.experience.name}/> · <Chinese text={s.experience.title}/> ↗　</a>}{s.source&&<a href={cleanURL(s.source[1])}><Chinese text={s.source[0]}/> ↗</a>}</p></div>)}<p>{routeDay(t,i).note}</p>{selected.filter(q=>q.date===shift(t.start,i)).map(q=><p key={q.id}>{q.booked?'已预约':'待预约'} · <Chinese text={q.title} local/> {q.memo}</p>)}</section>)}
  {t.notes&&<><h3>旅行备忘</h3><p>{t.notes}</p></>}
  {!!t.offers.length&&<><h3>比价明细</h3>{[...t.offers].sort((a,b)=>a.kind-b.kind||total(a,t)-total(b,t)).map(q=><p key={q.id}>{categories[q.kind]} · <Chinese text={q.name} local/> · <Chinese text={q.title} local/> · {q.original} {q.currency} / {units[q.unit]} · 折合 {fmt(total(q,t))} {q.selected?'✓ 已选':''}　{q.stamp}</p>)}</>}
- <h3>攻略与地图</h3>{Object.entries(t.guides||{}).map(([name,rows])=>rows.slice(0,2).map((q,i)=><p key={name+i}><a href={cleanURL(q.url)}><Chinese text={name}/> · <Chinese text={q.title}/> ↗</a></p>))}{providers(t)[4].map(p=><a key={p.name} href={p.url}><Chinese text={p.name}/> ↗　</a>)}
- <p>Waygo · {isoNow()} · 仅合计已选报价，参考价格会变动。行程中的时间为建议值。预约状态为个人记录，最终价格及预订以平台为准。路线按地点距离估算，请核对交通、开放时间和返程安排。</p>
+ <h3>攻略与地图</h3>{t.clips?.map(v=><p key={v.url}><a href={cleanURL(v.url)}>{v.name} · {v.title} ↗</a>　播放 {v.views} · 点赞 {v.likes}　{v.summary}</p>)}{Object.entries(t.guides||{}).map(([name,rows])=>rows.slice(0,2).map((q,i)=><p key={name+i}><a href={cleanURL(q.url)}><Chinese text={name}/> · <Chinese text={q.title}/> ↗</a></p>))}{providers(t)[4].map(p=><a key={p.name} href={p.url}><Chinese text={p.name}/> ↗　</a>)}
+ <p>Waygo · {isoNow()} · 费用总览区分估算与已选金额，参考价格会变动。行程中的时间为建议值。预约状态为个人记录，最终价格及预订以平台为准。路线按地点距离估算，请核对交通、开放时间和返程安排。</p>
  </article>
 }
 const isoNow=()=>new Date().toLocaleDateString('zh-CN')
@@ -136,7 +150,14 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  if(m?.type==='waygo-quote'&&m.trip===t.id&&[1,2,3].includes(m.kind)&&typeof m.title==='string'&&typeof m.url==='string'&&typeof m.name==='string'){
  edit({title:m.title.slice(0,140),name:m.name,kind:m.kind,price:Number(m.price)||'',currency:rates[m.currency]?m.currency:'CNY',url:cleanURL(m.url)})}}
  window.addEventListener('message',receive);window.postMessage({type:'waygo-hello'},location.origin);return()=>window.removeEventListener('message',receive)},[t.id,rates])
- function setOffer(q,p){patch({offers:t.offers.map(o=>o.id===q.id?{...o,...p}:o)})}
+ function setOffer(q,p){
+  if(p.selected&&t.offers.some(o=>conflicts(o,{...q,...p})))return edit({...q,...p,price:q.original})
+  patch({offers:t.offers.map(o=>o.id===q.id?{...o,...p}:o)})
+ }
+ function jump(k){
+  mode(k);setQuery('')
+  requestAnimationFrame(()=>document.getElementById('market-'+k)?.scrollIntoView({block:'start'}))
+ }
  function search(v,k){change(false);run(criteria(v),k)}
  function findTickets(keyword){patch({keyword});mode(3);window.scrollTo(0,0)}
  const dining=useDining(t)
@@ -145,6 +166,7 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  <button className="back" onClick={()=>navigate('home')}><ArrowLeft size={17}/>返回探索</button>
  <div className="row between wrapline summary"><div><h1>{t.from} → {t.to}</h1><p>{t.start} 至 {t.end}　{days(t)} 天 {days(t)-1} 晚　{party(t)} · {t.rooms} 间房</p></div><div className="row wrapline"><a className="platformLogin" href={accountsURL} target="_blank" rel="noreferrer">平台登录与验证 ↗</a><button className="outline" onClick={()=>change(!editing)}><SlidersHorizontal size={16}/>修改搜索</button><button className="primary small" onClick={()=>preview(true)}><ClipboardList size={17}/>生成攻略</button></div></div>
  {editing&&<><p className="muted">新条件将保存为独立行程，原行程保留在「我的行程」。</p><SearchBox compact value={draft} setValue={setDraft} {...{run:search,tab,setTab:mode}}/></>}
+ <CostBar {...{t,rates,fmt,patch}} mode={jump}/>
  <div className="workTabs">{[...categories,'米其林餐厅'].map((n,k)=><button className={tab===k?'on':''} key={k} onClick={()=>{mode(k);setQuery('')}}>{k===4?'路线攻略':n}</button>)}</div>
  <div className="workGrid"><div className="blocks">
  {tab===4&&<Planner {...{t,patch,notify,findTickets}}/>}
@@ -162,13 +184,13 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  {tab===0&&<Dining {...{t,dining,patch,notify,mode}} preview/>}
  {compare&&<Planner {...{t,patch,notify,findTickets}}/>}
  </div>
- <aside className="blocks"><section className="box budget"><h3>行程预算</h3><div className="big">{items.length?fmt(items.reduce((n,q)=>n+total(q,t),0)):'待选方案'}</div><small>已选 {items.length} 项 · 已预约 {items.filter(q=>q.booked).length} 项</small>
- {[1,2,3].map(k=>{const a=items.filter(q=>q.kind===k);return <button className="row between subtotal" key={k} onClick={()=>mode(k)}>{categories[k]}<span>{a.length?fmt(a.reduce((n,q)=>n+total(q,t),0)):'去比价 ›'}</span></button>})}
+ <aside className="blocks"><section className="box budget"><h3>已选报价小计</h3><div className="big">{items.length?fmt(items.reduce((n,q)=>n+total(q,t),0)):'待选方案'}</div><small>已选 {items.length} 项 · 已预约 {items.filter(q=>q.booked).length} 项</small>
+ {[1,2,3].map(k=>{const a=items.filter(q=>q.kind===k);return <button className="row between subtotal" key={k} onClick={()=>jump(k)}>{categories[k]}<span>{a.length?fmt(a.reduce((n,q)=>n+total(q,t),0)):'去比价 ›'}</span></button>})}
  <small>总价按 {travelers(t)} 人、{t.rooms} 间、{days(t)-1} 晚计算。{rateDate?'汇率参考 汇率数据 Frankfurter · '+rateDate:'未加载在线汇率，仅支持人民币。'}</small>
  <button className="primary" onClick={()=>preview(true)}>查看攻略汇报 <ArrowUpRight size={17}/></button></section>
  <section className="box"><h3>旅行备忘</h3><textarea value={t.notes} onChange={e=>patch({notes:e.target.value})} placeholder="记录餐厅、交通、行李清单…"/><small>自动保存在本机，随攻略一起导出</small></section>
- {compare&&<section className="box"><h3>攻略与地图</h3>{groups[4].slice(0,3).map(p=><a className="row between subtotal" key={p.name} href={p.url} target="_blank" rel="noreferrer"><Chinese text={p.name}/><ExternalLink size={15}/></a>)}</section>}</aside></div></div>
+ <Clips {...{t,patch}} links={groups[4].filter(p=>['去哪儿网','抖音','小红书','Instagram','Google Maps'].includes(p.name))}/></aside></div></div>
  {quote&&<Quote {...{t,patch,rates,notify,init:quote,close:()=>edit(null)}}/>}
- {report&&<Modal title="攻略汇报" close={()=>preview(false)}><div className="row reportTools"><button className="primary small" onClick={()=>download(t)}><Download size={16}/>下载攻略</button><button className="outline" onClick={()=>window.print()}><Printer size={16}/>打印 / PDF</button></div><Report t={t} fmt={fmt} dining={dining}/></Modal>}
+ {report&&<Modal title="攻略汇报" close={()=>preview(false)}><div className="row reportTools"><button className="primary small" onClick={()=>download(t)}><Download size={16}/>下载攻略</button><button className="outline" onClick={()=>window.print()}><Printer size={16}/>打印 / PDF</button></div><Report t={t} rates={rates} fmt={fmt} dining={dining}/></Modal>}
  </div>
 }

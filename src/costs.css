@@ -1,0 +1,16 @@
+.costBar{padding:19px 22px 15px;background:white;border-radius:20px;margin:0 0 20px;border:1px solid #e9eef4;font-variant-numeric:tabular-nums}
+.costMain{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr}
+.costMain>button,.costTotal{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;justify-content:space-between}
+.costMain>button{padding:0 10px 0 20px;border-left:1px solid var(--line)}
+.costMain span{display:flex;align-items:center;gap:6px;font-size:14px}
+.costMain b{font-size:clamp(16px,1.55vw,20px);letter-spacing:-.4px;overflow-wrap:anywhere}
+.costTotal{padding-right:12px}.costTotal b{color:#066cda;font-size:clamp(19px,2vw,25px)}
+.costBar small,.costBar summary{font-size:12px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+.costBar>small{display:block;margin-top:4px}
+.costBar details{margin-top:15px;border-top:1px solid var(--line);padding-top:10px}
+.costBar summary{cursor:pointer;color:#44576e}
+.costBar summary b,.costMain button:hover{color:#0867ce}
+.costExtra{display:flex;gap:12px;margin:12px 0}
+.costExtra label{flex:1;min-width:0;font-size:13px}
+.costExtra input{width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);margin-top:4px}
+@media(max-width:760px){.costBar{padding:15px}.costMain{grid-template-columns:1fr 1fr;gap:16px 0}.costMain button:nth-child(3){padding-left:0;border-left:0}.costMain>button{padding-left:12px}.costMain b{font-size:15px}.costTotal b{font-size:17px}}

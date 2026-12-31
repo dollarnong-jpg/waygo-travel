@@ -1,3 +1,4 @@
+import Official,{useOfficial} from './CarrierQuotes'
 import Chinese from './Chinese'
 import {accountsURL} from './platforms'
 import Supply,{canonical} from './Supply'
@@ -85,7 +86,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
      const list=item.rows.filter(q=>q.price>0&&q.currency).map(q=>({...q,name:q.seller||item.name,at:item.at,url:cleanURL(q.url||item.url),keyword}))
      patch(current=>({market:{...current.market,[kind]:{...current.market?.[kind],[item.name]:list.slice(0,30)}}}))
     }else if(item.rows.length&&!item.rows.some(hasPos)){
-     patch(current=>({guides:{...current.guides,[item.name]:item.rows.slice(0,24).map(q=>({title:q.title,url:cleanURL(q.url||item.url),name:item.name}))}}))
+     patch(current=>({guides:{...current.guides,[item.name]:item.rows.slice(0,24).map(q=>({title:q.title,url:cleanURL(q.url||item.url),name:item.name,at:item.at,likes:q.likes,views:q.views,summary:q.summary,video:q.video}))}}))
     }
     if(kind===4&&item.rows.some(hasPos)){
      const points=item.rows.filter(hasPos).map(q=>({name:q.title,lat:q.lat,lng:q.lng,category:q.category,info:q.info,url:cleanURL(q.url),source:item.name}))
@@ -133,6 +134,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
   const timer=setInterval(resume,7500)
   return ()=>{disposed=true;clearInterval(timer);window.removeEventListener('focus',resume)}
  },[state])
+ const direct=useOfficial(t,kind,generation,patch)
  if(tab&&tab!==kind)return null
  const ready=Object.values(state).filter(p=>!p.partial)
  const combined=Object.values(state).flatMap(p=>p.rows.map(q=>({...q,name:q.seller||p.name,kind,url:cleanURL(q.url||p.url),at:p.at})))
@@ -143,7 +145,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
  const pending=phase==='loading',offline=phase==='offline'
  const fares=ready.filter(r=>!['FlightConnections','12Go'].includes(r.name))
  const history=kind===1?Object.values(t.market?.[1]||{}).flat()
-  .filter(q=>q.at>Date.now()-86400000).sort((a,b)=>normalize(a)-normalize(b)):[]
+  .filter(q=>!q.directSource&&q.at>Date.now()-86400000).sort((a,b)=>normalize(a)-normalize(b)):[]
  const hotelSellers=new Set(combined.map(q=>q.name).filter(n=>n!=='Google 酒店'))
  const lastHotels=kind===2&&!hotelSellers.size?Object.values(t.market?.[2]||{}).flat().filter(q=>q.seller&&q.price>=10&&q.at>Date.now()-86400000):[]
  const data=state.FlightConnections
@@ -158,9 +160,9 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
    patch({stops,edited:true});return notify('已加入第 '+(day+1)+' 天')
   }
   if(!rates[q.currency])return notify('暂未取得该币种的汇率，请稍后重试')
-  edit({kind,date:q.date||t.start,name:q.name,url:q.url,title:q.title,price:q.price,unit:kind===3&&ages(t).length&&/儿童票$/.test(q.title)?"child":q.unit,currency:q.currency,selected:true,sourceAt:q.at,memo:q.basis+' · '+q.note})
+  edit({kind,direction:q.direction,date:q.date||t.start,name:q.name,url:q.url,title:q.title,price:q.price,unit:kind===3&&ages(t).length&&/儿童票$/.test(q.title)?"child":q.unit,currency:q.currency,selected:true,sourceAt:q.at,memo:[q.basis,q.note].filter(Boolean).join(' · ')})
  }
- return <section className="box live">
+ return <section className="box live" id={"market-"+kind}>
   <div className="row between wrapline">
    <h3>{kind===4?'目的地灵感':categories[kind]} <span>{note}</span></h3>
    <button className="link" onClick={()=>refresh(g=>g+1)} disabled={pending||!!verifying}><RefreshCw size={15}/>{kind===4?'更新':'重新查价'}</button>
@@ -168,15 +170,16 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
   {kind===3&&<input className="ticketInput" maxLength={70} aria-label="搜索景点" placeholder="搜索具体景点，留空查看当地热门体验" value={keyword} onChange={e=>patch({keyword:e.target.value})}/>}
   <div className="activity row" aria-live="polite">
    {pending?<LoaderCircle className="rotate" size={16}/>:<Globe size={16}/>}
-   {offline?'本机查价服务未连接，恢复后将自动重试':kind===1?(pending?'查价中 ':'已查询 ')+fares.length+(pending?' / '+(sources.filter(s=>!['FlightConnections','12Go'].includes(s.name)).length):'')+' 家 · '+(items.length?items.length+(items.some(q=>q.direction)?' 条单程报价':' 条往返报价'):refs.length?refs.length+' 条单程参考价':history.length?'上次查到 '+history.length+' 条':pending?'等待票价':'暂未返回票价')+(last>0?' · '+clock(last):''):(pending?'查询中 '+ready.length+' / '+sources.length+' 家':'已查询 '+ready.length+' 家')+(kind===2?' · '+hotelSellers.size+' 个已识别卖家':'')+' · '+items.length+' 条结果'+(last>0?' · '+clock(last):'')}
+   {offline?'本机查价服务未连接，恢复后将自动重试':kind===1?'综合平台 · '+(pending?'查价中 ':'已查询 ')+fares.length+(pending?' / '+(sources.filter(s=>!['FlightConnections','12Go'].includes(s.name)).length):'')+' 家 · '+(items.length?items.length+(items.some(q=>q.direction)?' 条单程报价':' 条往返报价'):refs.length?refs.length+' 条单程参考价':history.length?'上次查到 '+history.length+' 条':pending?'等待票价':'暂无全员报价')+(last>0?' · '+clock(last):''):(pending?'查询中 '+ready.length+' / '+sources.length+' 家':'已查询 '+ready.length+' 家')+(kind===2?' · '+hotelSellers.size+' 个已识别卖家':'')+' · '+items.length+' 条结果'+(last>0?' · '+clock(last):'')}
   </div>
   {kind<=2&&<Supply {...{kind,sources,state,pending,offline,fmt,rates,filter}} items={combined} choose={n=>{pickSeller(n);expand(false)}}/>}
+  {kind===1&&<Official {...{t,direct,select,notify,fmt}}/>}
   {kind===2&&pending&&<p className="liveNote">列表价先显示，商家明细陆续补充。点有报价的平台可筛选，点待验证可登录。</p>}
   {kind===1&&pending&&!items.length&&<p className="liveNote">正在核对机场、日期及人数。有对应班号的报价将显示在航班旁。</p>}
   {items.length>0&&kind<4&&<p className="liveNote">{kind===2?'同名酒店按商家列价。经谷歌酒店展示的报价可能与原站不同，请核对房型、税费和取消政策。':kind===3?'活动起价可能不含选定日期或儿童票，选择后请核对票种。':items.some(q=>q.direction)?'以下为单程票价，去程和返程需分开购买。':'按往返展示价排序。时刻为去程当地时间，请核对返程搭配、乘客及行李费用。'}{ages(t).length?'部分平台需另行确认儿童年龄和费用。':''}</p>}
-  {kind===2&&lastHotels.length>0&&<div className="airOptions">
+  {kind===2&&lastHotels.length>0&&!items.length&&<div className="airOptions">
    <strong>上次查到的商家报价 · 尚未复核</strong>
-   {lastHotels.slice(0,5).map((q,i)=><p key={i}><Chinese text={q.title}/> · <a target="_blank" rel="noreferrer" href={cleanURL(q.url)}><Chinese text={q.name}/> ↗</a> · {q.price} {q.currency} / 晚 · {new Date(q.at).toLocaleString('zh-CN')}</p>)}
+   <HotelOffers history items={lastHotels} {...{t,fmt,rates,expanded,expand}}/>
   </div>}
   {kind===2&&items.length>0&&<HotelOffers key={filter} {...{items,t,select,fmt,rates,expanded,expand}}/>}
   {kind!==2&&(expanded?items:items.slice(0,4)).map((q,i)=><div className="liveItem" key={q.name+q.title+i}>
@@ -193,7 +196,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
     <p className="liveNote">{pending?'正在重新查询，':'本次暂未复核，'}以下价格不计入预算。</p>
     {history.slice(0,6).map((row,i)=><section key={i}><b>{row.price.toLocaleString('zh-CN')} {row.currency}</b> · {row.basis} · <Chinese text={flightTitle(row.title)}/><p><a href={cleanURL(row.url)} target="_blank" rel="noreferrer"><Chinese text={row.name}/> ↗</a> · {new Date(row.at).toLocaleString('zh-CN')}</p></section>)}
    </div>}
-   <FlightRoutes t={t} refs={refs} items={combined} rates={rates} fmt={fmt} routes={data?.routes?.length?data.routes:t.flightRoutes}/>
+   <FlightRoutes t={t} refs={refs} items={[...combined,...direct.rows]} rates={rates} fmt={fmt} routes={data?.routes?.length?data.routes:t.flightRoutes}/>
    {t.routeAt&&<small>航线资料读取于 {new Date(t.routeAt).toLocaleString('zh-CN')}</small>}
   </>}
   {kind!==1&&!pending&&!items.length&&!offline&&<p className="liveNote">暂未获得符合条件的{kind===4?'内容':'报价'}。可查看各平台状态，或稍后重试。</p>}
