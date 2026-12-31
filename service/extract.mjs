@@ -32,7 +32,9 @@ export function activities(body){
   const p=price(a[i])
   if(!p||/^Original price$/i.test(a[i-1])||price(a[i+1]||''))continue
   const name=a.slice(Math.max(0,i-12),i).reverse().find(v=>v.length>=10&&/[A-Za-z\u4e00-\u9fa5]/.test(v)&&!price(v)&&!/^\d|^Original price|^Free cancellation|^Flexible duration|^Extended validity|^Instant confirmation|^Mobile ticket|^Guided tour$|^Book now|^Meals included|^Transfers included|^Audio guide|^Entry to|^Hotel pickup/i.test(v))
-  if(name)rows.push({...p,title:name.slice(0,145),unit:'person',basis:'活动起价',note:'需核对日期、票种与儿童适用条件'})
+  const old=/^Original price$/i.test(a[i-2])&&price(a[i-1]||'')
+  const discount=old&&old.currency===p.currency&&old.price>p.price?'原价 '+old.price+' '+p.currency:''
+  if(name)rows.push({...p,...(discount?{discount}:{}),title:name.slice(0,145),unit:'person',basis:'活动起价',note:'需核对日期、票种与儿童适用条件'})
  }
  return distinct(rows)
 }

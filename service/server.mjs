@@ -1,5 +1,6 @@
+import {packages,packageSources} from './packages.mjs'
 import {translate} from './translation.mjs'
-import {acquire,connected,manage,noteResult} from './accounts.mjs'
+import {acquire,connected,manage,noteResult,revision} from './accounts.mjs'
 import {localService} from '../src/platforms.js'
 import {remember,history} from './recent.mjs'
 import {verifyFlight} from './verify.mjs'
@@ -36,7 +37,7 @@ function queue(){
    try{
     const lease=await acquire(chromium,p,getBrowser)
     ;({session,release}=lease)
-    timeout=setTimeout(()=>(lease.profile?page?.close():session.close())?.catch(()=>{}),p.name==='Google Flights'?79000:['FlightConnections','Google 酒店'].includes(p.name)?54000:31000)
+    timeout=setTimeout(()=>(lease.profile?page?.close():session.close())?.catch(()=>{}),p.name==='Google Flights'?79000:p.name==='12Go'?43000:['FlightConnections','Google 酒店'].includes(p.name)?54000:31000)
     if(!restricted.has(session)){
      restricted.add(session)
      await session.route('**/*',route=>{
@@ -74,18 +75,19 @@ function query(p,t,refresh,notify){
  }
  if(wait.length>40)return Promise.resolve({status:'查询队列已满',rows:[],at:Date.now()})
  const job={created:Date.now(),expires:Infinity,listeners:new Set([notify])}
- const emit=rows=>{
-  if(!rows.length)return
-  job.partial={status:'列表已到，正在核对商家',rows,at:Date.now(),partial:true}
+ const emit=(rows,refs)=>{
+  if(!rows.length&&!refs?.length)return
+  job.partial=refs?{status:'正在补查另一程',refs,rows:[],at:Date.now(),partial:true}:{status:'列表已到，正在核对商家',rows,at:Date.now(),partial:true}
   for(const listener of job.listeners)listener(job.partial)
  }
  job.promise=new Promise(done=>{wait.push({p,t,done,emit});queue()}).then(r=>{
   job.listeners.clear()
-  if(!r.rows.length&&job.partial)r={...r,rows:job.partial.rows,status:'商户明细未完整返回'}
+  if(!r.refs?.length&&job.partial?.refs)r={...r,refs:job.partial.refs,status:'已读取部分单程参考价'}
+  if(!r.rows.length&&job.partial?.rows.length)r={...r,rows:job.partial.rows,status:'商户明细未完整返回'}
   delete job.partial
   noteResult(p,r)
   remember(p,t,r)
-  job.finished=true;job.expires=Date.now()+(r.rows.length||r.routes?.length?600000:p.kind===1?20000:90000)
+  job.finished=true;job.expires=Date.now()+(r.rows.length||r.routes?.length||r.refs?.length?600000:p.kind===1?20000:90000)
   return r
  })
  jobs.set(key,job)
@@ -106,7 +108,7 @@ async function handle(req,res){
  }
  if(req.method==='OPTIONS')return res.writeHead(204).end()
  if(req.method==='GET'&&req.url==='/health'){
-  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({service:'waygo',version:2}))
+  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({service:'waygo',version:3,revision}))
  }
  if(req.method==='GET'){
   const pathname=req.url.split('?')[0]
@@ -129,8 +131,13 @@ async function handle(req,res){
   return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result))
  }
  const t={...criteria(data),keyword:data.kind===3?(data.keyword??''):''}
- if(!check(t)||![1,2,3,4].includes(data.kind))return res.writeHead(400).end()
- const list=providers(t)[data.kind]
+ if(!check(t)||![1,2,3,4,5].includes(data.kind))return res.writeHead(400).end()
+ const list=data.kind===5?packageSources(t):providers(t)[data.kind]
+ if(req.url==='/lookup'&&data.only){
+  const target=list.find(p=>p.name===data.only)
+  if(!target)return res.writeHead(400).end()
+  list.splice(0,list.length,target)
+ }
  // Scope an explicit airport to flight lookups only, retaining the destination for other searches.
  if(data.kind===1){
   t.from=t.fromCode||t.from
@@ -138,13 +145,13 @@ async function handle(req,res){
  }
  // Only fixed platform searches are accepted. No caller-supplied URLs.
  if(req.url==='/verify'){
-  const p=list.find(p=>p.name===data.name&&[1,2].includes(p.kind)&&p.name!=='FlightConnections')
+  const p=list.find(p=>p.name===data.name&&[1,2].includes(p.kind)&&!['FlightConnections','12Go'].includes(p.name))
   if(!p)return res.writeHead(400).end()
   return verifyFlight(chromium,p,t,res)
  }
- const priority=['Google Flights','Google 酒店','携程旅行','去哪儿网','Trip.com','美团','FlightConnections','Headout','Google Maps','维基导游','抖音','Booking.com','Klook 客路','小红书','Instagram']
- const order=n=>/^Google (Flights|酒店)$/.test(n)?-10:connected(n)?-1:priority.includes(n)?priority.indexOf(n):99
- list.sort((a,b)=>order(a.name)-order(b.name))
+ const priority=['12Go','FlightConnections','Google Flights','Google 酒店','携程旅行','去哪儿网','Trip.com','美团','Headout','Google Maps','维基导游','抖音','Booking.com','Klook 客路','小红书','Instagram']
+ const order=n=>n==='12Go'||n==='FlightConnections'?-9:/^Google (Flights|酒店)$/.test(n)?-10:connected(n)?-1:priority.includes(n)?priority.indexOf(n):99
+ if(data.kind!==5)list.sort((a,b)=>order(a.name)-order(b.name))
  res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'})
  res.flushHeaders()
  if([1,2].includes(data.kind))for(const p of list){
@@ -155,6 +162,12 @@ async function handle(req,res){
  async function worker(){
   while(list.length&&!res.destroyed){
    const p=list.shift()
+   if(data.kind===5){
+    const trip=p.name==='去哪儿网'?{...t,keyword:t.to+'一日游'}:t
+    const r=await query(p,trip,data.refresh===true,()=>{})
+    if(!res.destroyed)res.write(JSON.stringify({...p,kind:5,...packages(p,r)})+'\n')
+    continue
+   }
    const reuse=p.kind===4&&p.name==='去哪儿网'
    const send=result=>{if(!res.destroyed)res.write(JSON.stringify({...p,...result})+'\n')}
    const result=await query(reuse?{...p,kind:3}:p,t,data.refresh===true,send)
@@ -163,7 +176,7 @@ async function handle(req,res){
    send({...result,rows,previous})
   }
  }
- await Promise.all(Array.from({length:data.kind<=2?4:2},worker))
+ await Promise.all(Array.from({length:data.kind<=2?4:data.kind===5?3:2},worker))
  res.end()
 }
 http.createServer((req,res)=>handle(req,res).catch(()=>{if(!res.headersSent)res.writeHead(400);res.end()})).listen(port,host,()=>console.log('Waygo 本机查价服务 http://'+host+':'+port+'/'))

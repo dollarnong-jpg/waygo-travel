@@ -1,3 +1,4 @@
+import {timetable} from './airPrice.js'
 import hotelCities from './hotelCities.js'
 import {town} from './geography.js'
 import {qunar,ages,flights,hotelSearch,travelers} from './search.js'
@@ -29,10 +30,11 @@ export function providers(t){
  let groups=[[],[
  ['去哪儿网',q[1]],
  ['Google Flights',flights(t,a,b)],
- ['携程旅行',f?'https://flights.ctrip.com/online/list/round-'+a.toLowerCase()+'-'+b.toLowerCase()+'?depdate='+start+'_'+end+'&cabin=y_s_c_f&adult='+people:'https://flights.ctrip.com/'],
- ['Trip.com',f?'https://www.trip.com/flights/showfarefirst?triptype=rt&dcity='+a+'&acity='+b+'&ddate='+start+'&rdate='+end+'&quantity='+people+'&class=y&curr=CNY':'https://www.trip.com/flights/'],
+ ['携程旅行',f?'https://flights.ctrip.com/online/list/round-'+a.toLowerCase()+'-'+b.toLowerCase()+'?depdate='+start+'_'+end+'&cabin=y_s_c_f&adult='+(people+kids.filter(a=>a>=12).length)+'&child='+kids.filter(a=>a>=2&&a<12).length+'&infant='+infants:'https://flights.ctrip.com/'],
+ ['Trip.com',f?'https://www.trip.com/flights/showfarefirst?triptype=rt&dcity='+a+'&acity='+b+'&ddate='+start+'&rdate='+end+'&quantity='+(people+kids.filter(a=>a>=12).length)+'&childqty='+kids.filter(a=>a>=2&&a<12).length+'&babyqty='+infants+'&class=y&curr=CNY':'https://www.trip.com/flights/'],
  ['Skyscanner',f?'https://www.skyscanner.net/transport/flights/'+a.toLowerCase()+'/'+b.toLowerCase()+'/'+start.slice(2).replaceAll('-','')+'/'+end.slice(2).replaceAll('-','')+'/?adultsv2='+people+skyscanner:'https://www.skyscanner.net/'],
  ['KAYAK','https://www.kayak.com/flights/'+(f?a+'-'+b:enc(from)+'-'+cn)+'/'+start+'/'+end+'/'+people+'adults?sort=price_a'],
+ ...(timetable(t)?[['12Go',timetable(t).url]]:[]),
  ['FlightConnections',pairs(t).length?routeURL(...pairs(t)[0]):'https://www.flightconnections.com/']
  ],[
  ['去哪儿网',q[2]],

@@ -1,3 +1,4 @@
+import {identifyLeg} from '../src/airPrice.js'
 import {airports,pairs} from '../src/airports.js'
 import {iata} from '../src/places.js'
 import {ages,travelers,flights} from '../src/search.js'
@@ -48,6 +49,7 @@ export function googleResult(t,values,body,way='往返'){
    row.note='按全员计价，行李和可选服务可能另收费'
   }
  }
+ for(const row of rows)Object.assign(row,identifyLeg(row.title,t.start))
  return rows.length?{rows,status:'已返回'}:fail('未读到完整票价')
 }
 export async function googleSearch(page,t,interactive=false,way="往返"){
@@ -118,7 +120,7 @@ export function evaluateCards(t,header,cards){
   if((card.title.match(/\b\d{1,2}:\d{2}\b/g)||[]).length<2)continue
   const amount=card.values.map(price).find(Boolean)
   if(!amount||rows.some(q=>q.title===card.title))continue
-  rows.push({...amount,title:card.title,unit:'all',basis:'往返展示价',note:'请在平台确认每人或全员总价、返程、税费及行李'})
+  rows.push({...amount,...identifyLeg(card.title,t.start),title:card.title,unit:'all',basis:'往返展示价',note:'请在平台确认每人或全员总价、返程、税费及行李'})
  }
  return rows.length?{status:'已返回',rows}:fail('未读到含航班时刻的报价')
 }
@@ -154,7 +156,7 @@ export async function separateFares(page,t){
    if(/sorry|captcha/i.test(part.url()))return []
    for(const row of leg.rows){
     const direction=back?'返程':'去程'
-    results.push({...row,url,date:trip.start,direction,basis:direction+'单程价',note:'仅含'+direction+'，需另购另一程。请核对全员、行李及退改条款'})
+    results.push({...row,url,date:trip.start,direction,legLabel:direction,basis:direction+'单程价',note:'仅含'+direction+'，需另购另一程。请核对全员、行李及退改条款'})
    }
   }catch{}finally{clearTimeout(timer);await part.close().catch(()=>{})}
   return results

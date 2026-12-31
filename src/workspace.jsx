@@ -101,7 +101,7 @@ function Report({t,fmt,dining}){
  {[1,2,3].map(k=><section key={k}><h4>{categories[k]}</h4>{selected.filter(q=>q.kind===k).map(q=><p key={q.id}>{q.date} · <Chinese text={q.title} local/>　{fmt(total(q,t))}　{q.booked?'已预约':'待预约'}　{q.url?<a href={q.url}><Chinese text={q.name} local/> ↗</a>:q.name}<br/>{q.memo}</p>)}{!selected.some(q=>q.kind===k)&&<p>尚未选择 · <a href={providers(t)[k][k===3?0:1].url}>去查询 ↗</a></p>}</section>)}
  <DiningReport {...{t,dining}}/>
  <MarketReport t={t}/>
- {t.flightRoutes?.length>0&&<FlightRoutes t={t} routes={t.flightRoutes} report/>}
+ {(t.flightRoutes?.length>0||t.airRefs?.some(q=>q.at>Date.now()-86400000))&&<FlightRoutes t={t} routes={t.flightRoutes} report/>}
  <h3>每日行程</h3><p>{city(t.to)?.tip}</p>
  {t.stops.map((pts,i)=><section key={i}><h4>D{i+1}　{shift(t.start,i)}　<a href={directions(pts,t.to)}>地图导航 ↗</a></h4><p>{pts.map(p=>p.name).join(' → ')||'自由活动'}</p>{routeDay(t,i).steps.map((s,j)=><div key={j} className="reportStep">{s.transfer&&<p>转场建议　<Chinese text={s.transfer} local/> <a href={directions(pts.slice(j-1,j+1),t.to)}>分段导航 ↗</a></p>}<p><strong>{s.range}　<Chinese text={s.name} local={!s.source}/></strong>　约 {s.minutes} 分钟</p><p><Chinese text={s.activity} local={!s.source||s.meal}/> {s.experience&&<a href={cleanURL(s.experience.url)}><Chinese text={s.experience.name}/> · <Chinese text={s.experience.title}/> ↗　</a>}{s.source&&<a href={cleanURL(s.source[1])}><Chinese text={s.source[0]}/> ↗</a>}</p></div>)}<p>{routeDay(t,i).note}</p>{selected.filter(q=>q.date===shift(t.start,i)).map(q=><p key={q.id}>{q.booked?'已预约':'待预约'} · <Chinese text={q.title} local/> {q.memo}</p>)}</section>)}
  {t.notes&&<><h3>旅行备忘</h3><p>{t.notes}</p></>}

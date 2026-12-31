@@ -1,3 +1,4 @@
+import Deals from './Deals'
 import Accounts from './Accounts'
 import {localService,accountsURL} from './platforms'
 import React,{useEffect,useState,useRef} from 'react'
@@ -101,6 +102,7 @@ function App(){
  {!shown.length&&<Empty text="点击目的地右上角的爱心，把想去的地方收藏在这里。" go={()=>navigate('home')}/>}
  {isHome&&<button className="more" onClick={()=>navigate('guides')}>查看全部攻略 <ChevronRight size={16}/></button>}
  </section>}
+ {isHome&&<Deals v={v}/>}
  {page==='trips'&&<section className="wrap discover"><div className="row between sectionTitle"><h2>我的行程</h2><button className="primary small" onClick={()=>navigate('home')}><Plus size={16}/>新建行程</button></div>
  {!trips.length?<Empty text="搜索目的地后，行程和报价会保存在当前浏览器。" go={()=>navigate('home')}/>:<div className="tripList">{trips.map(t=><article key={t.id}><button className="row" onClick={()=>openTrip(t.id)}><img src={'./img/'+(city(t.to)?.img||'alps')+'.webp'} alt=""/><div><h3>{t.from} → {t.to}</h3><p>{t.start} 至 {t.end} · {party(t)} · {t.offers.length} 条报价</p></div></button><button aria-label="删除行程" onClick={()=>{if(confirm('删除这份行程及其全部报价？'))save(trips.filter(x=>x.id!==t.id))}}><Trash2 size={19}/></button></article>)}</div>}</section>}
  {active?<Workspace key={page} {...{t:active,mode,tab:workspaceTab,patch:p=>update(active.id,p),currency,rates,rateDate,notify,run,SearchBox,navigate}}/>:(!isHome&&!isGuide&&!isFav&&page!=='trips')&&<Empty text="当前浏览器没有这份行程。" go={()=>navigate('home')}/>}

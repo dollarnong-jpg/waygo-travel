@@ -84,3 +84,12 @@
 .supplierStrip>a,.supplierStrip>button{padding:9px 10px;gap:2px}
 .quoteFrom .bi .original{display:block}
 @media(max-width:620px){.workspace .summary .platformLogin{font-size:13px}.workspace .summary>.row{gap:7px}.workspace .summary .outline,.workspace .summary .primary{font-size:13px;padding:0 9px;gap:5px}}
+.legRow,.routePrices{display:grid;gap:12px;align-items:center;grid-template-columns:minmax(0,1fr) auto}
+.legRow{padding:10px 0;border-top:1px solid #dbe5ef;line-height:1.75}
+.legRow>div:last-child{text-align:right}
+.routePrices{grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));align-items:start;margin:14px 0 7px}
+.routePrices>div{background:white;padding:13px;border-radius:13px;line-height:1.7;overflow-wrap:anywhere}
+.routePrices details>div{border-top:1px solid var(--line);padding:9px 0}
+.legQuote{display:grid;gap:1px;font-size:12px;padding:4px 0}
+.legQuote strong{font-size:15px;color:#0864cb}
+@media(max-width:610px){.legRow{grid-template-columns:1fr;gap:0}.legRow>div:last-child{text-align:left}}

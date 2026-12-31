@@ -1,3 +1,5 @@
+import {ctripTours} from './packages.mjs'
+import {referenceFares} from './airPrice.mjs'
 import {directHotels} from './directHotels.mjs'
 import {compareHotels} from './hotelPrices.mjs'
 import {routeGuide} from './routes.mjs'
@@ -93,6 +95,7 @@ async function cards(page,p,t,body){
  return result(rows)
 }
 export async function lookup(page,p,t,emit){
+ if(p.name==='12Go')return referenceFares(page,t,emit)
  if(p.name==='FlightConnections')return routeGuide(page,t)
  if(p.name==='Google Flights'&&process.env.WAYGO_SERPAPI_KEY){
   const quotes=await inventory(t).catch(()=>[])
@@ -111,6 +114,7 @@ export async function lookup(page,p,t,emit){
   if(/安全验证|人机验证|异常流量|verify you are human|访问验证/i.test(text.slice(0,800)))return true
   if(kind===2)return document.querySelectorAll('a[aria-label*=" - 价格 "],[data-testid=property-card],[data-selenium=hotel-item],.hotel-card,.hotel-item').length>=2
   if(kind===1)return /[¥￥]\s*\d/.test(text)&&/\d{1,2}:\d{2}/.test(text)
+  if(kind===5)return !!document.querySelector('.list_product_box .list_sr_price')
   if(kind===3)return /[¥￥$]\s*\d/.test(text)
   return document.querySelectorAll('a[href*="/video/"],a[href*="/explore/"],a[href*="/note/"],a[href*="/p/"]').length>=4
  },p.kind,{timeout:p.kind===1?4000:p.kind===4?4200:2900}).catch(()=>{})
@@ -118,6 +122,7 @@ export async function lookup(page,p,t,emit){
  const body=await text(page)
  const problem=blocked(page.url(),body,resp?.status())
  if(problem)return fail(problem)
+ if(p.kind===5)return ctripTours(page,t)
  if(p.kind===1){
   if(p.name==='Google Flights'){
    const answer=await googleWithFallback(page,t)

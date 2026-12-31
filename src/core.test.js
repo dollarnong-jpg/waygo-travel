@@ -222,7 +222,7 @@ test('酒店参数、平台登录分组和翻译中英文原文',()=>{
  assert.equal(urls['美团'].searchParams.get('checkIn'),t.start)
  assert.equal(urls['去哪儿网'].searchParams.get('city'),'曼谷')
  assert.equal(new Set(platforms.map(p=>p.id)).size,platforms.length)
- for(const p of groups.flat().filter(v=>!['FlightConnections','维基导游'].includes(v.name)))assert.ok(providerAccount(p.name),p.name)
+ for(const p of groups.flat().filter(v=>!['FlightConnections','12Go','维基导游'].includes(v.name)))assert.ok(providerAccount(p.name),p.name)
  assert.equal(glossary('Bangkok Grand Palace and Emerald Buddha – Guided Walking Tour'),'曼谷大皇宫与玉佛寺 – 步行导览')
  assert.equal(sourceLanguage('สวัสดี'),'th')
  assert.equal(providerAccount('Google 酒店').id,providerAccount('Google Flights').id)
@@ -237,4 +237,42 @@ test('酒店两种价格面板均须匹配酒店与人数，类似酒店不可�
   assert.equal(matchesPanel(body,{title:'另一家'},stay),false)
   assert.equal(matchesPanel(body,hotel,{people:4}),false)
  }
+})
+
+import {timetable,matchFares,identifyLeg} from './airPrice.js'
+import {tableFares} from '../service/airPrice.mjs'
+import {tourRows,packages,packageSources} from '../service/packages.mjs'
+test('时刻表按方向校验，单程参考价不跨航班、不挪用中转组合或未知币种',()=>{
+ const trip={...t,from:'南宁',to:'曼谷'}
+ const out=timetable(trip),back=timetable(trip,true)
+ assert.match(back.url,/bangkok\/nanning\?date=2028-01-03/)
+ const row=['Example','9C6465','Economy','12:50','14:15','HK$1,002.35']
+ const data={heading:'Flights from Nanning (NNG) to Bangkok (BKK)',rows:[row,[...row.slice(0,5),'$5'],['Test','MU607-CZ220','Economy','09:30','16:20','CNY234'],['Test','GX8907','Economy','09:30','16:20','$5']]}
+ assert.deepEqual(tableFares(back,data),[])
+ const refs=tableFares(out,data)
+ assert.equal(refs.length,2)
+ const f={number:'9C 6465',depart:'12:55',arrive:'14:15'}
+ const schedule={matched:true,iso:trip.start}
+ const match=(items,ref=refs)=>matchFares(f,{schedule},'去程','NNG','BKK',items,ref)
+ assert.equal(match([])[0].price,1002.35)
+ assert.equal(match([])[0].scope,'flight')
+ assert.equal(matchFares(f,{schedule},'返程','BKK','NNG',[],refs).length,0)
+ const priced={...identifyLeg('9C 6465 12:55 14:15 NNG–BKK 直飞',trip.start),price:550,currency:'CNY'}
+ assert.equal(match([priced],[]).length,1)
+ for(const bad of [{date:trip.end},{number:'9C6466'},{depart:'12:50'},{legLabel:'返程'},{from:'DMK'}])assert.equal(match([{...priced,...bad}],[]).length,0)
+ assert.deepEqual(identifyLeg('9C6465 12:55 14:15 NNG–BKK 中转',trip.start),{})
+})
+test('旅行套餐按出发地、目的地过滤，已减金额不重复抵扣',()=>{
+ const trip={...t,from:'南宁',to:'曼谷'}
+ const card={id:'54321',place:'南宁出发',title:'泰国曼谷6日5晚跟团游',tag:'跟团游',subtitle:'中文导游',raw:'￥2,800起',deal:'已减 ¥200'}
+ assert.match(packageSources(trip)[0].url,/sc380/)
+ const rows=tourRows(trip,[card,{...card,place:'北京出发'},{...card,title:'东京跟团游'}])
+ assert.equal(rows.length,1)
+ assert.equal(rows[0].price,2800)
+ assert.equal(rows[0].discount,'已减 ¥200')
+ const bundle=packages({kind:3},{rows:['门票','单人门票','曼谷联票','Bangkok Day Trip'].map(title=>({title,price:100,currency:'CNY'}))})
+ assert.equal(bundle.rows.length,2)
+ const [deal]=activities('Grand Palace Guided Walking Tour\nfrom\nOriginal price\nHK$300\nHK$235')
+ assert.equal(deal.price,235)
+ assert.equal(deal.discount,'原价 300 HKD')
 })

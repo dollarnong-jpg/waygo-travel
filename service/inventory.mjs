@@ -14,7 +14,9 @@ export function parseFlights(json,t){
   const legs=item.flights
   if(!legs?.length||!Number.isFinite(item.price)||item.price<=0||!legs[0].departure_airport?.time?.startsWith(t.start))continue
   const title=legs.map(leg=>[leg.airline,leg.flight_number,leg.departure_airport.id,leg.departure_airport.time.slice(-5),'→',leg.arrival_airport.id,leg.arrival_airport.time.slice(-5)].filter(Boolean).join(' ')).join(' · ')
-  rows.push({price:item.price,currency:'CNY',title,basis:'往返展示价',note:'Google Flights via SerpApi，去程组合对应的往返报价，返程和含税总额请预订时确认',unit:'all'})
+  const first=legs[0]
+  const outbound=legs.length===1?{legLabel:'去程',from:first.departure_airport.id,to:first.arrival_airport.id,date:t.start,number:first.flight_number,depart:first.departure_airport.time.slice(-5),arrive:first.arrival_airport.time.slice(-5)}:{}
+  rows.push({...outbound,price:item.price,currency:'CNY',title,basis:'往返展示价',note:'Google Flights via SerpApi，去程组合对应的往返报价，返程和含税总额请预订时确认',unit:'all'})
  }
  return rows.slice(0,24)
 }

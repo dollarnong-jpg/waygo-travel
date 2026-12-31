@@ -2,10 +2,10 @@ import {platforms,localService} from './platforms.js'
 const labels=new Map([
  ...platforms.filter(p=>p.cn).map(p=>[p.name,p.cn]),
  ['Google 酒店','谷歌酒店'],['Google Flights','谷歌航班'],['Google Maps','谷歌地图'],['Google 搜索','谷歌搜索'],
- ['FlightConnections','航线查询'],['Hostelworld','青年旅舍预订'],['Halalbooking.com','清真住宿预订'],
+ ['12Go','交通预订平台'],['FlightConnections','航线查询'],['Hostelworld','青年旅舍预订'],['Halalbooking.com','清真住宿预订'],
  ['Bluepillow.hk','蓝枕住宿比价'],['BookMyBooking.com','住宿预订平台'],['Expedia','亿客行'],['Airbnb','爱彼迎'],['Trip','携程国际版'],
  ['Tripadvisor','猫途鹰'],['Klook','客路旅行'],['Headout','当地玩乐平台'],['Booking','缤客'],['Priceline','旅游预订平台'],
- ['GX Airlines','北部湾航空'],['China Southern Airlines','中国南方航空'],['China Eastern Airlines','中国东方航空'],
+ ['Spring Airlines','春秋航空'],['GX Airlines','北部湾航空'],['China Southern Airlines','中国南方航空'],['China Eastern Airlines','中国东方航空'],
  ['Air China','中国国际航空'],['Thai Airways','泰国国际航空'],['Thai AirAsia','泰国亚洲航空'],['AirAsia','亚洲航空'],
  ['BTS','轻轨'],['MRT','地铁'],['Cubic Hotel Pratunam','水门立方酒店'],['lebua at State Tower','莲花大酒店（国家大厦）']
 ])

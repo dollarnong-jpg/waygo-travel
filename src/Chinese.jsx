@@ -3,7 +3,7 @@ import {needsChinese,rendered,translated} from './language'
 export default function Chinese({text,local=false,cn='',hint=''}){
  const s=String(text||'')
  const [pair,show]=useState([]),ref=useRef()
- const fast=cn||rendered(s),required=!local&&!cn&&needsChinese(fast)&&!/^([A-Z]{2,3}[ 0-9–→⇄\-:]+)+[A-Z]{2,3}$/.test(s)
+ const fast=local?s:cn||rendered(s),required=!local&&!cn&&needsChinese(fast)&&!/^([A-Z]{2,3}[ 0-9–→⇄\-:]+)+[A-Z]{2,3}$/.test(s)
  useEffect(()=>{
   if(!required)return
   let live=true
