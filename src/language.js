@@ -33,9 +33,22 @@ export function sourceLanguage(s){
 const memory=new Map(),jobs=new Map(),queue=[]
 let running=0,quota=false
 const safe=s=>s.length<=240&&!/(?:https?:|@|\d{7,}|[?&](?:key|token)=)/i.test(s)
+// Validate browser, local and remote output alike, including older session entries.
+export function usableTranslation(s,value){
+ if(typeof value!=='string'||value===s||value.length>s.length*3+20||!/[一-龥]/.test(value))return false
+ if(/(?:<|&lt;)\s*\/?(?:unk|pad|unk_token|s|eos)\s*(?:>|&gt;)|\[unk\]|\uFFFD|MYMEMORY|QUOTA|https?:/i.test(value))return false
+ const compact=value.replace(/[\s，。、,.·-]/g,'')
+ return !/(.{2,12})\1{3,}|([^\d])\2{6,}/u.test(compact)
+}
 function cached(s){
+ if(labels.has(s))return labels.get(s)
  if(memory.has(s))return memory.get(s)
- try{return sessionStorage.getItem('wg.zh.'+s)}catch{return null}
+ try{
+  const key='wg.zh.'+s,value=sessionStorage.getItem(key)
+  if(usableTranslation(s,value))return value
+  if(value!=null)sessionStorage.removeItem(key)
+ }catch{}
+ return null
 }
 async function translate(s){
  const sourceLanguageCode=sourceLanguage(s)
@@ -43,7 +56,7 @@ async function translate(s){
   const r=await fetch(localService+'/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:s,lang:sourceLanguageCode}),signal:AbortSignal.timeout(12500)})
   if(r.ok){
    const {text}=await r.json()
-   if(text&&text!==s&&/[一-龥]/.test(text)&&text.length<=s.length*3+20)return text
+   if(usableTranslation(s,text))return text
   }
  }catch{}
  if(globalThis.Translator){
@@ -54,7 +67,7 @@ async function translate(s){
    const translator=await Translator.create(config)
    try{
     const out=await translator.translate(s)
-    if(out&&out!==s&&/[一-龥]/.test(out))return out
+    if(usableTranslation(s,out))return out
    }finally{translator.destroy()}
   }
  }catch{}
@@ -69,7 +82,7 @@ async function translate(s){
  if(!res.ok)return
  const data=await res.json(),out=data.responseData?.translatedText?.trim()
  if(data.responseStatus===429||data.quotaFinished)quota=true
- if(data.responseStatus===200&&out&&out!==s&&/[一-龥]/.test(out)&&out.length<400&&!/MYMEMORY|QUOTA|https?:/i.test(out))return out
+ if(data.responseStatus===200&&usableTranslation(s,out))return out
 }
 function drain(){
  while(running<3&&queue.length){

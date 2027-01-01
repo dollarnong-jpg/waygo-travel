@@ -47,7 +47,7 @@ function drain(){
  }
 }
 function request(job,refresh){
- const key=job.city?JSON.stringify(job):job.source==='ume'?'ume':[job.source,job.a,job.b,job.date].join(':')
+ const key=job.city?JSON.stringify(job):job.source==='ume'?'ume':[job.source,job.a,job.b,job.date,job.people,job.childAges.join(',')].join(':')
  const now=Date.now()
  for(const [k,entry] of cache)if(entry.expires<now)cache.delete(k)
  const old=cache.get(key)
@@ -74,7 +74,7 @@ const server=http.createServer(async(req,res)=>{
  try{
   let text=''
   for await(const buf of req){text+=buf;if(text.length>1200)throw Error()}
-  const {a,b,date,source,refresh,city,title}=JSON.parse(text)
+  const {a,b,date,source,refresh,city,title,people=1,childAges=[]}=JSON.parse(text)
   if(req.url==='/media'){
    const valid=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n&&!/[\x00-\x1f]/.test(s)
    if(!['videos','hotel','sight'].includes(source)||!valid(city,60)||source!=='videos'&&!valid(title,120))throw Error()
@@ -82,7 +82,8 @@ const server=http.createServer(async(req,res)=>{
    return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result))
   }
   if(!['9C','GX','ly','ume'].includes(source)||![a,b].every(c=>typeof c==='string'&&/^[A-Z]{3}$/.test(c))||a===b||typeof date!=='string'||!/^20\d\d-\d\d-\d\d$/.test(date)||new Date(date).toISOString().slice(0,10)!==date)throw Error()
-  const result=await request({a,b,date,source},refresh===true)
+  if(!Number.isInteger(people)||people<1||people>16||!Array.isArray(childAges)||childAges.length>16||childAges.some(age=>!Number.isInteger(age)||age<0||age>17))throw Error()
+  const result=await request({a,b,date,source,people,childAges},refresh===true)
   res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result))
  }catch{res.writeHead(400).end()}
 })

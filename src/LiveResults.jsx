@@ -160,7 +160,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
    patch({stops,edited:true});return notify('已加入第 '+(day+1)+' 天')
   }
   if(!rates[q.currency])return notify('暂未取得该币种的汇率，请稍后重试')
-  edit({kind,direction:q.direction,date:q.date||t.start,name:q.name,url:q.url,title:q.title,price:q.price,unit:kind===3&&ages(t).length&&/儿童票$/.test(q.title)?"child":q.unit,currency:q.currency,selected:true,sourceAt:q.at,memo:[q.basis,q.note].filter(Boolean).join(' · ')})
+  edit({kind,direction:q.direction,childPrices:q.childPrices,date:q.date||t.start,name:q.name,url:q.url,title:q.title,price:q.price,unit:kind===3&&ages(t).length&&/儿童票$/.test(q.title)?"child":q.unit,currency:q.currency,selected:true,sourceAt:q.at,memo:[q.basis,q.note].filter(Boolean).join(' · ')})
  }
  return <section className="box live" id={"market-"+kind}>
   <div className="row between wrapline">
@@ -172,7 +172,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
    {pending?<LoaderCircle className="rotate" size={16}/>:<Globe size={16}/>}
    {offline?'本机查价服务未连接，恢复后将自动重试':kind===1?'综合平台 · '+(pending?'查价中 ':'已查询 ')+fares.length+(pending?' / '+(sources.filter(s=>!['FlightConnections','12Go'].includes(s.name)).length):'')+' 家 · '+(items.length?items.length+(items.some(q=>q.direction)?' 条单程报价':' 条往返报价'):refs.length?refs.length+' 条单程参考价':history.length?'上次查到 '+history.length+' 条':pending?'等待票价':'暂无全员报价')+(last>0?' · '+clock(last):''):(pending?'查询中 '+ready.length+' / '+sources.length+' 家':'已查询 '+ready.length+' 家')+(kind===2?' · '+hotelSellers.size+' 个已识别卖家':'')+' · '+items.length+' 条结果'+(last>0?' · '+clock(last):'')}
   </div>
-  {kind<=2&&<Supply {...{kind,sources,state,pending,offline,fmt,rates,filter}} items={combined} choose={n=>{pickSeller(n);expand(false)}}/>}
+  {kind<=2&&<Supply {...{t,kind,sources,state,pending,offline,fmt,rates,filter}} items={combined} choose={n=>{pickSeller(n);expand(false)}}/>}
   {kind===1&&<Official {...{t,direct,select,notify,fmt}}/>}
   {kind===2&&pending&&<p className="liveNote">列表价先显示，商家明细陆续补充。点有报价的平台可筛选，点待验证可登录。</p>}
   {kind===1&&pending&&!items.length&&<p className="liveNote">正在核对机场、日期及人数。有对应班号的报价将显示在航班旁。</p>}
@@ -185,7 +185,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
   {kind!==2&&(expanded?items:items.slice(0,4)).map((q,i)=><div className="liveItem" key={q.name+q.title+i}>
    <div className="product"><div className="quoteFrom">{kind===4?'内容来源':'报价来源'} · <Chinese text={q.name}/></div><a target="_blank" rel="noreferrer" href={q.url}><Chinese text={kind===1?flightTitle(q.title):q.title} hint={kind===1?'航班':kind===3?'景点活动':'攻略'}/> <ArrowUpRight size={13}/></a>
    <small>{q.direction&&q.date+" · "}{clock(q.at)}{q.currency&&' · '+q.price.toLocaleString('zh-CN')+' '+q.currency}</small></div>
-   {kind!==4&&<div className="price"><strong>{rates[q.currency]?fmt(normalize(q)):q.price+' '+q.currency}</strong><small>{q.basis}</small></div>}
+   {kind!==4&&<div className="price"><strong>{rates[q.currency]?fmt(normalize(q)):q.price+' '+q.currency}</strong><small>{q.basis}</small>{kind===1&&q.unit==='all'&&ages(t).length>0&&<small>平台未拆分成人、儿童单价</small>}</div>}
    {kind===4&&!hasPos(q)?<a className="chip" target="_blank" rel="noreferrer" href={q.url}>阅读</a>:<button className="chip" onClick={()=>select(q)}>{kind===4?'加入路线':'选用'}</button>}
   </div>)}
   {kind!==2&&items.length>4&&<button className="expand" onClick={()=>expand(!expanded)}>{expanded?'收起':'查看全部 '+items.length+' 条'} <ChevronDown size={15}/></button>}

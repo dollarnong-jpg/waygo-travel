@@ -35,7 +35,7 @@ test('费用优先已选，酒店更换后不重复累计，往返两个单程�
  assert.equal(t.offers[0].selected,false)
  const flight={kind:1,unit:'adult',direction:'去程',price:200,selected:true,id:'3'}
  t.offers=saveOffer(saveOffer(t.offers,flight),{...flight,direction:'返程',id:'4',price:670})
- assert.equal(budget(t,rates).amount,3895)
+ assert.equal(budget(t,rates).amount,4765)
  t.offers=saveOffer(t.offers,{...flight,unit:'all',direction:'',id:'5',price:3000})
  assert.equal(budget(t,rates).amount,5155)
  assert.equal(budget({...trip,market:{1:{A:[{...q,at:0}]}}},rates).amount,null)
@@ -67,4 +67,88 @@ test('只按原作品播放或点赞排序，拒绝搜索页、粉丝数和重�
  assert.equal(metric('1.3万'),13000)
  assert.equal(metric('粉丝23万'),null)
  assert.ok(highlights({...a,description:'机场到市区的交通。地铁站换乘。'}).includes('交通'))
+})
+
+import {routeOptions} from './airports.js'
+import {usableTranslation,rendered} from './language.js'
+test('廊曼中转逐项匹配地名，时间不进入翻译，也不挪用返程时长',()=>{
+ const stops=['Vientiane','河内','Mae Sot']
+ const route=durations=>routeOptions(stops.map((via,i)=>({via,minutes:durations[i]})))
+ const out=route([165,180,185])
+ assert.deepEqual(out.map(q=>q.cn||q.name),['万象','河内','美索'])
+ assert.deepEqual(out.map(q=>q.duration),['2时45分','3时00分','3时05分'])
+ assert.deepEqual(route([160,185,185]).map(q=>q.duration),['2时40分','3时05分','3时05分'])
+ assert.equal(routeOptions([{via:'',minutes:80}])[0].duration,'1时20分')
+ assert.deepEqual(routeOptions([{via:'Tokyo',minutes:NaN},null]),[])
+})
+test('异常翻译及老缓存不能覆盖正常的航司名和城市名',()=>{
+ const name='Spring Airlines'
+ assert.equal(usableTranslation(name,'春秋航空'),true)
+ for(const bad of ['<unk>号','&lt;unk&gt;乱码','5号5号5号5号5号','乱码�','[UNK]错误']){
+  assert.equal(usableTranslation(name,bad),false)
+ }
+ const store=new Map([['wg.zh.'+name,'春运航空公司'],['wg.zh.Old town','<unk>5号']])
+ const old=globalThis.sessionStorage
+ try{
+  globalThis.sessionStorage={getItem:k=>store.get(k),removeItem:k=>store.delete(k)}
+  assert.equal(rendered(name),'春秋航空')
+  assert.equal(rendered('Old town'),'Old town')
+  assert.equal(store.has('wg.zh.Old town'),false)
+ }finally{if(old)globalThis.sessionStorage=old;else delete globalThis.sessionStorage}
+})
+
+import {stayCost,total} from './core.js'
+import {familyFare} from './familyFare.js'
+import {menuPrice,pinGroups} from './mealPrices.js'
+test('旧版展示价按间夜暂估，确认的全程或预约总价不重复乘房间与晚数',()=>{
+ const q={kind:2,price:193,selected:true,unit:'all',sourceAt:1,memo:'平台展示价 · 计价待核对 · 请核对'}
+ const t={...trip,offers:[q,{kind:1,price:200,unit:'adult',selected:true,direction:'去程'},{kind:3,price:345,unit:'all',selected:true}]}
+ assert.deepEqual(stayCost(q,t),{rooms:1,nights:7,nightly:true,estimate:true,amount:1351,perNight:193})
+ assert.equal(budget(t,{}).amount,2296)
+ assert.equal(budget(t,{}).lines[0].value,600)
+ assert.equal(total({...q,confirmedUnit:true},t),193)
+ assert.equal(total({...q,booked:true},t),193)
+ const other={...trip,to:'东京',rooms:2,start:'2027-02-27',end:'2027-03-02'}
+ assert.equal(total({...q,unit:'night',confirmedUnit:true},other),1158)
+ const all=stayCost({...q,memo:'3 晚展示总价',price:1200},other)
+ assert.deepEqual([all.amount,all.perNight,all.estimate],[1200,200,false])
+})
+test('多人和不同年龄儿童逐名报价，零价有效，已选独立儿童票不重复叠加',()=>{
+ const t={...trip,people:3,childAges:[0,8,14]}
+ const q={kind:1,unit:'adult',selected:true,direction:'去程',price:400,childPrices:[0,250,null]}
+ assert.equal(total(q,t),1850)
+ assert.equal(familyFare(q,t).estimated,true)
+ t.offers=[q,{kind:1,unit:'child',selected:true,direction:'去程',price:140}]
+ assert.equal(budget(t,{}).amount,1620)
+ assert.equal(total({...q,direction:'返程'},t),1850)
+ assert.equal(total({...q,unit:'all',price:2200},t),2200)
+ assert.equal(total(q,{...trip,childAges:[]}),800)
+})
+test('仅同一指南条目引用菜单，地图优先保留有价格或选中的餐厅',()=>{
+ const r={url:'https://guide.michelin.com/en/ile-de-france/paris/restaurant/septime',level:3,tier:1,x:20,y:25}
+ const another={...r,url:r.url.replace('paris','other'),level:1}
+ assert.equal(menuPrice(another),null)
+ const points=[another,r]
+ assert.match(pinGroups(points,p=>p)[0].text,/€85/)
+ assert.match(pinGroups(points,p=>p,another.url)[0].text,/经济/)
+})
+test('航司人数按年龄校验，税费仅与相符的票面价合并',()=>{
+ const job={source:'GX',a:'ABC',b:'DEF',date:trip.end,people:2,childAges:[1,2,11,12]}
+ const card={...job,party:[3,2,1],number:'GX123',depart:'19:30',arrive:'23:40',amount:'¥220',tax:'不含税',details:[{fare:220,tax:45,total:265}]}
+ const [result]=directRows(job,[card])
+ assert.equal(result.price,265)
+ assert.equal(result.adultTax,45)
+ assert.equal(result.partyChecked,true)
+ assert.equal(directRows(job,[{...card,party:[2,3,1]}]).length,0)
+ assert.equal(directRows(job,[{...card,amount:'¥230'}])[0].price,230)
+})
+import {hotelRows} from '../service/directHotels.mjs'
+test('同一酒店同时展示两种价时优先全程价，不用卡片中首个数字替代',()=>{
+ const card={title:'酒店',basis:'每间每晚及总价',values:['¥193 / 晚','总价：¥1,420']}
+ const [full]=hotelRows(trip,[card])
+ assert.equal(stayCost(full,trip).amount,1420)
+ assert.equal(stayCost(full,trip).perNight,1420/7)
+ const [night]=hotelRows(trip,[{...card,values:['每间每晚 ¥193']}])
+ assert.equal(stayCost(night,trip).amount,1351)
+ assert.equal(stayCost(night,trip).estimate,false)
 })

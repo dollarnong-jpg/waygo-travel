@@ -1,3 +1,4 @@
+import {familyFare} from './familyFare.js'
 import {timetable} from './airPrice.js'
 import hotelCities from './hotelCities.js'
 import {town} from './geography.js'
@@ -116,7 +117,20 @@ export async function nearby(q,signal){
  if(!p)return []
  return (await wiki({generator:'geosearch',ggscoord:p.lat+'|'+p.lng,ggsradius:10000,ggslimit:50})).filter(v=>/寺|园|堂|宫|广场|博物|塔|湖|美术|公園|館|城堡|公园|神社|教堂|大桥|古城|山|市場|劇院|宫殿|花園|遺址|海灘|廣場|市場|海滩|剧院|大橋|美術/.test(v.name)).slice(0,20)
 }
-export function total(q,t){return q.price*({all:1,person:travelers(t),adult:t.people,child:ages(t).length,night:(days(t)-1)*t.rooms}[q.unit]??1)}
+// Do not multiply an explicit whole-stay total or a user-confirmed rate.
+// Older imports with no price unit were saved as 'all' by default.
+export function stayCost(q,t){
+ const nights=days(t)-1,rooms=t.rooms,count=nights*rooms
+ const label=q.basis||q.memo||''
+ const estimate=!q.confirmedUnit&&(!q.booked||q.unit==='night')&&!!(q.basis||q.sourceAt)&&/^平台展示价(?:$| ·|，)/.test(label)
+ const nightly=q.unit==='night'||estimate
+ const amount=nightly?q.price*count:q.price
+ return {rooms,nights,nightly,estimate,amount,perNight:count?amount/count:null}
+}
+export function total(q,t){
+ if(q.kind===2)return stayCost(q,t).amount
+ return familyFare(q,t)?.total??q.price*({all:1,person:travelers(t),adult:t.people,child:ages(t).length,night:(days(t)-1)*t.rooms}[q.unit]??1)
+}
 export const chosen=t=>t.offers.filter(q=>q.selected)
 export const cleanURL=str=>{try{let u=new URL(str);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}
 export const units={all:'全程总价',person:'每人同价',adult:'每位成人',child:'每名儿童',night:'每间每晚'}

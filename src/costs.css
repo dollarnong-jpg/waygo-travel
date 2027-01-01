@@ -14,3 +14,7 @@
 .costExtra label{flex:1;min-width:0;font-size:13px}
 .costExtra input{width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);margin-top:4px}
 @media(max-width:760px){.costBar{padding:15px}.costMain{grid-template-columns:1fr 1fr;gap:16px 0}.costMain button:nth-child(3){padding-left:0;border-left:0}.costMain>button{padding-left:12px}.costMain b{font-size:15px}.costTotal b{font-size:17px}}
+.costMain>button,.costTotal{justify-content:flex-start}
+.costMain b{line-height:1.4;min-height:32px;display:flex;align-items:center}
+.costBar .costFormula{color:#364c68;line-height:1.55}
+.costBar .costFormula{text-wrap:balance}

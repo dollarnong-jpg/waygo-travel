@@ -107,3 +107,14 @@
 .stayDetail{padding:14px;background:#f3f8ff;border-radius:14px;margin:12px 0}
 .stayMap>.row{margin:10px 0}
 .leaflet-container>.localBase{position:absolute;inset:0;pointer-events:none;z-index:0}
+.legSummary,.legOptions,.legOption{display:flex;align-items:baseline;gap:5px}
+.legSummary{color:#44576e;font-size:13px;gap:12px}
+.legSummary>a,.legOption>span:last-child{white-space:nowrap}
+.legOptions{flex:1;flex-wrap:wrap;gap:7px 20px}
+.legOption{max-width:100%;font-variant-numeric:tabular-nums}
+.legOption .bi{vertical-align:top}
+@media(max-width:620px){.legOptions{flex-direction:column}.legOption{width:100%;justify-content:space-between}}
+.official .partyPrice{grid-column:1/-1;font-size:13px;line-height:1.65;color:#384c69}
+.official .partyPrice b,.pairPrice b{display:block;margin-top:4px;color:#0b57a8}
+.official .pairPrice{padding:12px 14px;border-radius:12px;background:white;margin:12px 0}
+.official .pairPrice small{display:block;margin:4px 0}

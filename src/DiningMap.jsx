@@ -1,3 +1,5 @@
+import {menuPrice,pinGroups} from './mealPrices'
+import MenuPrice from './MenuPrice'
 import {basemap,BasemapCredit} from './Basemap'
 import React,{useEffect,useRef,useState} from 'react'
 import {award,cuisineName} from './meals'
@@ -9,6 +11,7 @@ const tone=r=>r.tier>0?'star':r.tier===0?'bib':'guide'
 export default function DiningMap({rows,focus,pick,planned,add,day}){
  const el=useRef(),api=useRef(),[failed,fail]=useState(false),[stack,group]=useState([])
  const points=rows.filter(hasPos),key=points.map(p=>p.url).join('|')
+ const priced=points.filter(menuPrice)
  const selected=points.find(p=>p.url===focus)
  const chosen=useRef(focus)
  chosen.current=focus
@@ -26,22 +29,23 @@ export default function DiningMap({rows,focus,pick,planned,add,day}){
    const pins=L.layerGroup().addTo(map)
    function draw(){
     pins.clearLayers()
-    const groups=new Map()
-    for(const p of points){
-     const {x,y}=map.project(coords(p)),step=map.getZoom()===18?18:41
-     const cell=Math.floor(x/step)+':'+Math.floor(y/step)
-     if(!groups.has(cell))groups.set(cell,[])
-     groups.get(cell).push(p)
-    }
-    for(const list of groups.values()){
-     const r=list[0],many=list.length>1,active=list.some(p=>p.url===chosen.current)
+    const groups=pinGroups(points,r=>map.project(coords(r)),chosen.current)
+    for(const {list,cluster,active,text} of groups){
+     const r=list[0],many=list.length>1
      const html=document.createElement('span')
-     html.textContent=many?list.length:r.tier>0?'★':r.tier===0?'必':'选'
-     const title=many?list.length+' 家餐厅，点击查看':r.name+' · '+award(r.tier)
-     const marker=L.marker(bound(list).getCenter(),{title,alt:title,zIndexOffset:active?3000:many?200:0,icon:L.divIcon({className:'mealPin '+(many?'cluster':tone(r))+(active?' current':''),iconSize:many?[34,34]:[25,25],html})}).addTo(pins)
+     html.textContent=text
+     if(!cluster&&many){
+      const count=document.createElement('sup')
+      count.textContent='+'+(list.length-1)
+      html.append(count)
+     }
+     const title=cluster?text+'，点击放大':r.name+' · '+award(r.tier)+' · '+text
+     const marker=L.marker(coords(r),{title,alt:title,zIndexOffset:active?3000:cluster?0:200,icon:L.divIcon({className:'mealPin '+(cluster?'cluster':tone(r))+(active?' current':''),iconSize:[88,30],iconAnchor:[44,32],html})}).addTo(pins)
      marker.on('click',()=>{
-      if(many&&map.getZoom()<18){
-       map.fitBounds(bound(list),{padding:[42,42],maxZoom:18})
+      if(cluster&&map.getZoom()<18){
+       const zoom=map.getZoom()
+       map.fitBounds(bound(list),{padding:[56,46],maxZoom:18,animate:false})
+       if(map.getZoom()<=zoom)map.setView(coords(r),Math.min(18,zoom+2),{animate:false})
        return
       }
       group(many?list:[])
@@ -49,7 +53,7 @@ export default function DiningMap({rows,focus,pick,planned,add,day}){
      })
     }
    }
-   const fit=()=>map.fitBounds(bound(points),{padding:[34,34],maxZoom:15,animate:false})
+   const fit=()=>map.fitBounds(bound(points),{padding:[58,46],maxZoom:15,animate:false})
    map.on('moveend',draw)
    fit()
    const show=r=>{map.setView(coords(r),Math.max(16,map.getZoom()),{animate:false});draw()}
@@ -66,12 +70,16 @@ export default function DiningMap({rows,focus,pick,planned,add,day}){
  return <section className="mealMap">
   <div className="row between"><b>餐厅分布 · {points.length} 家</b><button className="link" onClick={()=>{pick('');group([]);api.current?.fit()}}><LocateFixed size={15}/>查看全城</button></div>
   <div ref={el} className="mealCanvas" aria-label="米其林餐厅分布地图"/>
-  <div className="mealLegend"><span>★ 星级</span><span>必 · 必比登</span><span>选 · 入选</span><span>点击数字展开附近餐厅</span></div>
-  <small>{failed&&'部分底图未载入，可点击餐厅导航。'}<BasemapCredit/></small>
+  {!!priced.length&&<div className="mealMenuList">{priced.map(r=>
+   <button key={r.url} aria-pressed={focus===r.url} onClick={()=>{group([]);pick(r.url);api.current?.show(r)}}>
+    <b>{menuPrice(r).label} / 人</b><Chinese text={r.name} hint="餐厅名称"/>
+   </button>)}</div>}
+  <div className="mealLegend"><span>★ 星级</span><span>必 · 必比登</span><span>选 · 入选</span><span>点击家数放大，点价签查看餐厅</span></div>
+  <small>金额为每人菜单参考价，未查到菜单时显示指南相对价位。用餐费用需另计。<br/>{failed&&'部分底图未载入，可点击餐厅导航。'}<BasemapCredit/></small>
   {selected&&<div className="mealCard">
    {stack.some(r=>r.url===focus)&&<select value={focus} aria-label="附近的餐厅" onChange={e=>pick(e.target.value)}>{stack.map(r=><option value={r.url} key={r.url}>{r.name}</option>)}</select>}
    <div className="row between wrapline"><a href={selected.url} target="_blank" rel="noreferrer"><b><Chinese text={selected.name} hint="餐厅名称"/></b> ↗</a><strong>{award(selected.tier)}{selected.green?' · 绿星':''}</strong></div>
-   <p><Chinese text={cuisineName(selected.cuisine)}/>　{'$'.repeat(selected.level)}</p>
+   <p><Chinese text={cuisineName(selected.cuisine)}/>　<MenuPrice r={selected}/></p>
    <small><Chinese text={selected.address||selected.location} hint="餐厅地址"/></small>
    <div className="row between"><a className="link" href={mapLink(selected.lat+','+selected.lng)} target="_blank" rel="noreferrer"><Navigation size={15}/>地图导航</a>
     <button className="chip" onClick={()=>add(selected,scheduled)}>{scheduled>=0?'已加入 D'+(scheduled+1)+' · 移除':'+ 加入 D'+(day+1)}</button></div>

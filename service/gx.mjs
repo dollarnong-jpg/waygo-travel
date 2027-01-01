@@ -1,4 +1,8 @@
 import {iata} from '../src/places.js'
+// The booking form distinguishes passengers under 2, from 2 to 11 and 12+.
+export function gxParty({people=1,childAges=[]}){
+ return {adult:people+childAges.filter(v=>v>=12).length,child:childAges.filter(v=>v>=2&&v<12).length,baby:childAges.filter(v=>v<2).length}
+}
 export async function gxSearch(page,t,url){
  await page.goto(url,{waitUntil:'domcontentloaded',timeout:17000})
  const close=page.getByRole('button',{name:'确定',exact:true}).first()
@@ -23,6 +27,17 @@ export async function gxSearch(page,t,url){
  }
  await cell.click({timeout:1800})
  if(await page.locator('#DepartDateInput').inputValue()!==t.start)return {status:'日期未带入',rows:[]}
+ const party=gxParty(t)
+ if(party.adult>1||party.child||party.baby){
+  await page.locator('.passenger-select-context:visible').first().click()
+  for(const [type,count] of Object.entries(party)){
+   const plus=page.locator('.select-passenger .icon-add[data-type="'+type+'"]:visible').first()
+   for(let i=type==='adult'?1:0;i<count;i++){
+    if(!await plus.isVisible()||await plus.evaluate(e=>e.classList.contains('disabled')))return {rows:[],status:'官网不支持此人数或年龄组合'}
+    await plus.click()
+   }
+  }
+ }
  await page.locator('.search-button:visible').first().click()
  await page.locator('#contentMain .n-flight_item').first().waitFor({timeout:10500}).catch(()=>{})
 }

@@ -1,4 +1,4 @@
-import {gxSearch} from './gx.mjs'
+import {gxSearch,gxParty} from './gx.mjs'
 import {sourcesCN,officialURL} from '../src/official.js'
 import {price} from './extract.mjs'
 export function directRows(job,cards){
@@ -8,11 +8,19 @@ export function directRows(job,cards){
   const nextDay=/^\+1/.test(raw.arrive)
   const c={...raw,arrive:raw.arrive?.replace(/^\+1\s*/,'')}
   if(c.a!==a||c.b!==b||c.date!==date||!c.number||!/^([A-Z0-9]{2})\d{1,4}[A-Z]?$/.test(c.number)||![c.depart,c.arrive].every(v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v)))continue
+  if(source==='GX'&&c.party){
+   const {adult,child,baby}=gxParty(job)
+   if(c.party.join(',')!==[adult,child,baby].join(','))continue
+   c.adult=true
+  }else if(source==='GX'&&((job.people||1)>1||job.childAges?.length))continue
   if(['9C','GX'].includes(source)&&(!c.number.startsWith(source)||!c.adult))continue
   const amount=price(c.amount||'')
   if(!amount||amount.currency!=='CNY'||rows.some(r=>r.number===c.number&&r.depart===c.depart))continue
-  const basis='成人单程'+(c.tax==='含税'?'含税':c.tax==='不含税'?'未税':'税费待核')+'起价'
-  rows.push({...amount,from:a,to:b,date,number:c.number,depart:c.depart,arrive:c.arrive,unit:'adult',basis,name:sourcesCN[source],url:officialURL(source,a,b,date),title:c.number+' · '+a+' '+c.depart+' → '+b+' '+(nextDay?'次日 ':'')+c.arrive,nextDay,note:'按单成人查得，儿童另计，需核对剩余座位和行李。',directSource:source})
+  const detail=source==='GX'&&c.details?.find(d=>d.fare===amount.price&&d.tax>=0&&d.total===d.fare+d.tax)
+  const taxInfo=detail?{basePrice:amount.price,adultTax:detail.tax}:null
+  if(detail)amount.price=detail.total
+  const basis='成人单程'+(detail||c.tax==='含税'?'含税':c.tax==='不含税'?'未税':'税费待核')+'起价'
+  rows.push({...amount,...taxInfo,partyChecked:!!c.party,from:a,to:b,date,number:c.number,depart:c.depart,arrive:c.arrive,unit:'adult',basis,name:sourcesCN[source],url:officialURL(source,a,b,date),title:c.number+' · '+a+' '+c.depart+' → '+b+' '+(nextDay?'次日 ':'')+c.arrive,nextDay,note:(c.party?'已核对查询人数，官网仅列单人价。':'按单成人查询。')+'请核对儿童、余位和行李。',directSource:source})
  }
  return rows.sort((x,y)=>x.price-y.price).slice(0,30)
 }
@@ -34,7 +42,17 @@ export async function extractCards(page,source){
    const cabin=all(el,'.n-flight-tab').find(tab=>text(tab,'.n-flight-tab_title')==='经济舱')
    if(info.length!==2||!cabin)return []
    const airport=v=>v.match(/[（(]([A-Z]{3})[）)]/)?.[1]
-   return [{adult:/1成人\s*0儿童\s*0婴儿/.test(document.body.innerText.slice(0,600)),a:airport(info[0]),b:airport(info[1]),date:info[0].match(/20\d\d-\d\d-\d\d/)?.[0],number:text(el,'.n-flight-info_tip').match(/GX\d{1,4}/)?.[0],depart:text(el,'.n-flight-info_left .n-flight-info_time'),arrive:text(el,'.n-flight-info_right .n-flight-info_time'),amount:text(cabin,'.n-flight-tab_price').replace(/\s/g,''),tax:text(cabin,'.n-flight-tab_remain')}]
+   const party=text(document,'#date').match(/(\d+)成人\s*(\d+)儿童\s*(\d+)婴儿/)?.slice(1).map(Number)
+   if(!party)return []
+   const cash=node=>{
+    const raw=node?.textContent.trim().replaceAll(',','')
+    return /^[¥￥]\d+(?:\.\d{1,2})?$/.test(raw)?Number(raw.slice(1)):NaN
+   }
+   const details=Array.from(el.querySelectorAll('.n-cabins_list:not(.n-cabins_list__hide) .n-flight-particular'),panel=>{
+    const line=label=>Array.from(panel.querySelectorAll('.n-flight-particular_list li')).find(li=>li.firstElementChild?.textContent.trim()===label)
+    return {fare:cash(line('票面价')?.lastElementChild),tax:cash(line('税费总和')?.lastElementChild),total:cash(panel.querySelector('.n-flight-particular_total span:last-child'))}
+   })
+   return [{party,details,a:airport(info[0]),b:airport(info[1]),date:info[0].match(/20\d\d-\d\d-\d\d/)?.[0],number:text(el,'.n-flight-info_tip').match(/GX\d{1,4}/)?.[0],depart:text(el,'.n-flight-info_left .n-flight-info_time'),arrive:text(el,'.n-flight-info_right .n-flight-info_time'),amount:text(cabin,'.n-flight-tab_price').replace(/\s/g,''),tax:text(cabin,'.n-flight-tab_remain')}]
   })
   const date=text(document,'.page-desc').match(/20\d\d-\d\d-\d\d/)?.[0]
   return all(document,'.flight-card,.iflight-card').flatMap(el=>{
@@ -56,7 +74,7 @@ export async function directSearch(page,job){
  const {source,a,b,date}=job,url=officialURL(source,a,b,date)
  const none=status=>({rows:[],status})
  if(source==='GX'){
-  const fail=await gxSearch(page,{from:a,to:b,start:date},url)
+  const fail=await gxSearch(page,{...job,from:a,to:b,start:date},url)
   if(fail)return fail
  }else{
   const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:18000})

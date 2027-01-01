@@ -2,7 +2,7 @@ import {matchFares} from './airPrice'
 import {cleanURL} from './core'
 import Chinese from './Chinese'
 import React from 'react'
-import {airportLabel,pairs,routeURL} from './airports'
+import {airportLabel,pairs,routeURL,routeOptions} from './airports'
 import {flights} from './search'
 
 function Quote({q,fmt,rates}){
@@ -14,10 +14,17 @@ function Quote({q,fmt,rates}){
  </a>
 }
 function Leg({label,leg,a,b,items,refs,fmt,rates,t}){
- const summary=leg?.options.map(({minutes,via})=>(via?'经'+via:'直飞')+' '+Math.floor(minutes/60)+'时'+String(minutes%60).padStart(2,'0')+'分')
+ const options=routeOptions(leg?.options)
  const s=leg?.schedule
  return <div className="schedule">
-  <p><a href={routeURL(a,b)} target="_blank" rel="noreferrer">{label} {s?.iso.slice(5)} ↗</a>　{s?.checked&&!s.matched?'当天日历未列出直飞班次':<Chinese text={summary?.join(' · ')||'查看航线图和中转城市'}/>}</p>
+  <div className="legSummary">
+   <a href={routeURL(a,b)} target="_blank" rel="noreferrer">{label} {s?.iso?.slice(5)} ↗</a>
+   {s?.checked&&!s.matched?'当天日历未列出直飞班次':options.length?
+    <div className="legOptions">{options.map(({name,cn,duration},i)=>
+     <span className="legOption" key={name+i}>
+      {name?<span>经<Chinese text={name} cn={cn} hint="中转城市"/></span>:'直飞'} <span>{duration}</span>
+     </span>)}</div>:'查看航线图和中转城市'}
+  </div>
   {s?.services.length>0&&<>
    {!s.matched&&<small>{s.month} 航班参考，未确认所选日期</small>}
    {s.services.map((f,i)=>{

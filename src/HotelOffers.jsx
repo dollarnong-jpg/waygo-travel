@@ -1,7 +1,8 @@
+import StayAmount from './StayAmount'
 import StayMap from './StayMap'
 import Chinese from './Chinese'
 import React,{useState} from 'react'
-import {days} from './core'
+import {stayCost} from './core'
 
 export default function HotelOffers({items,t,select,fmt,rates,expanded,expand,history=false}){
  const [shown,toggle]=useState(false)
@@ -16,7 +17,7 @@ export default function HotelOffers({items,t,select,fmt,rates,expanded,expand,hi
   if(!groups.has(key))groups.set(key,[])
   groups.get(key).push(q)
  }
- const cost=q=>rates[q.currency]?q.price/rates[q.currency]*(q.unit==='night'?(days(t)-1)*t.rooms:1):Infinity
+ const cost=q=>rates[q.currency]?stayCost(q,t).amount/rates[q.currency]:Infinity
  const hotels=[...groups.values()].map(arr=>arr.sort((a,b)=>cost(a)-cost(b)))
   .sort((a,b)=>Number(b.length>1)-Number(a.length>1)||Number(!!b[0].seller)-Number(!!a[0].seller)||cost(a[0])-cost(b[0]))
  return <>
@@ -29,8 +30,7 @@ export default function HotelOffers({items,t,select,fmt,rates,expanded,expand,hi
    {rows.map((q,i)=><div className="seller" key={q.name+i}>
     <div><span className="rateType">{q.via?'商家':'来源'} · </span><a href={q.url} target="_blank" rel="noreferrer"><Chinese text={q.name} hint="订房平台"/> ↗</a>
      <small>{q.via?'转引 · 谷歌酒店'+(q.ad?' · 推广':''):q.name==='Google 酒店'?'列表参考价 · 未标卖家':'原站报价'}{q.detail&&' · '+q.detail}</small></div>
-    <div className="stayCost"><strong>{rates[q.currency]?fmt(q.price/rates[q.currency]):q.price+' '+q.currency}</strong>
-     <small>{q.unit==='night'?'每晚 · '+(days(t)-1)+' 晚约 '+(rates[q.currency]?fmt(cost(q)):q.price*(days(t)-1)*t.rooms+' '+q.currency):q.basis}</small></div>
+    <StayAmount {...{q,t,rates,fmt}}/>
     {history?<small>未复核</small>:<button className="chip" onClick={()=>select(q)}>选用</button>}
    </div>)}
   </section>)}

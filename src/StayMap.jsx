@@ -1,7 +1,8 @@
+import StayAmount from './StayAmount'
 import {basemap,BasemapCredit} from './Basemap'
 import React,{useEffect,useRef,useState} from 'react'
 import {media} from './Clips'
-import {total,hasPos,mapLink,cleanURL} from './core'
+import {stayCost,hasPos,mapLink,cleanURL} from './core'
 import Chinese from './Chinese'
 import {Map, List} from 'lucide-react'
 
@@ -13,7 +14,7 @@ export default function StayMap({t,hotels,fmt,rates,select,history=false,shown,t
  const list=hotels.map(arr=>{
   const q=arr[0],pos=arr.find(hasPos)||locations[q.title]
   const price=rates[q.currency]?fmt(q.price/rates[q.currency]):q.price+' '+q.currency
-  return {arr,q,pos,price,unit:q.unit==='night'?'晚':'全程'}
+  return {arr,q,pos,price,unit:stayCost(q,t).estimate?'晚估':q.unit==='night'?'晚':'全程'}
  })
  const mapped=list.filter(r=>hasPos(r.pos))
  const pending=list.filter(r=>r.pos===undefined).length
@@ -80,8 +81,7 @@ export default function StayMap({t,hotels,fmt,rates,select,history=false,shown,t
    {selected&&<div className="stayDetail"><a target="_blank" rel="noreferrer" href={mapLink(coords(selected.pos).join(','))}><b><Chinese text={selected.q.title}/></b> · 导航 ↗</a>
     {selected.arr.map((q,i)=><div key={i} className="seller">
      <div><a href={cleanURL(q.url)} target="_blank" rel="noreferrer"><Chinese text={q.name}/> ↗</a><small>{q.via?'经谷歌酒店 · ':''}{new Date(q.at).toLocaleString('zh-CN')}</small></div>
-     <div className="stayCost"><strong>{rates[q.currency]?fmt(q.price/rates[q.currency]):q.price+' '+q.currency} / {q.unit==='night'?'晚':'全程'}</strong>
-     {q.unit==='night'&&rates[q.currency]&&<small>全程约 {fmt(total(q,t)/rates[q.currency])}</small>}</div>
+     <StayAmount {...{q,t,rates,fmt}}/>
      {!history&&<button className="chip" onClick={()=>select(q)}>选用</button>}
     </div>)}</div>}
    {!pending&&!mapped.length&&<p>暂未核对到同名酒店的位置，请在列表查看。</p>}

@@ -31,12 +31,23 @@ export function hotelRows(t,cards){
  for(const card of cards){
   const title=card.title?.trim()
   if(!title||title.length>130||/^[¥￥$€£]|登录|选择日期|仅剩|查看价格|推荐排序/.test(title))continue
-  const amount=card.values.map(s=>price(s.replace(/\s*(?:起|[/／]晚|每晚|含税|总价)$/,'').trim())).find(Boolean)
-  if(!amount||amount.currency==='CNY'&&amount.price<10)continue
-  if(rows.some(q=>q.title===title))continue
-  const nightly=/每晚|[／/]晚|per night|nightly/i.test(card.basis)
-  const full=/总价|合计|total|全程/i.test(card.basis)
-  const stay=full&&!nightly,night=nightly&&!full
+  // Match a unit to its own price first. A hotel card may show both rates,
+  // in either order, alongside unrelated amounts such as taxes.
+  const nightly=/每(?:间每?)?晚|[／/]\s*(?:间[夜晚]|晚)|per (?:room per )?night|nightly/i
+  const full=/总价|总额|合计|\btotal\b|全程/i
+  const options=card.values.flatMap(raw=>{
+   const line=raw.trim()
+   const amount=price(line.replace(/^(?:(?:含税)?总价|合计|全程|每(?:间每?)?晚|total)\s*[:：]?\s*/i,'').replace(/\s*(?:起|[／/]\s*(?:间[夜晚]|晚)|每(?:间每?)?晚|含税|总价|per night|total)$/i,'').trim())
+   if(!amount||amount.currency==='CNY'&&amount.price<10)return []
+   const stay=full.test(line),night=nightly.test(line)
+   return [{amount,stay:stay&&!night,night:night&&!stay}]
+  })
+  if(!options.length||rows.some(q=>q.title===title))continue
+  const best=options.find(v=>v.stay)||options.find(v=>v.night)||options[0]
+  const {amount}=best
+  const unknown=!best.night&&!best.stay
+  const night=best.night||unknown&&nightly.test(card.basis)&&!full.test(card.basis)
+  const stay=best.stay||unknown&&full.test(card.basis)&&!nightly.test(card.basis)
   rows.push({...amount,title,unit:night?'night':'all',basis:night?'每晚展示价':stay?(days(t)-1)+' 晚展示总价':'平台展示价 · 计价待核对',note:'请核对入住人数、儿童年龄、房型、税费及每晚或全程口径'})
  }
  return rows
