@@ -105,7 +105,9 @@ test('旧版展示价按间夜暂估，确认的全程或预约总价不重复�
  const t={...trip,offers:[q,{kind:1,price:200,unit:'adult',selected:true,direction:'去程'},{kind:3,price:345,unit:'all',selected:true}]}
  assert.deepEqual(stayCost(q,t),{rooms:1,nights:7,nightly:true,estimate:true,amount:1351,perNight:193})
  assert.equal(budget(t,{}).amount,2296)
- assert.equal(budget(t,{}).lines[0].value,600)
+ assert.equal(budget(t,{}).lines[0].known,600)
+ assert.equal(budget(t,{}).lines[0].value,undefined)
+ assert.ok(budget(t,{}).missing.includes('返程机票'))
  assert.equal(total({...q,confirmedUnit:true},t),193)
  assert.equal(total({...q,booked:true},t),193)
  const other={...trip,to:'东京',rooms:2,start:'2027-02-27',end:'2027-03-02'}

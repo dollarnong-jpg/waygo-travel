@@ -1,6 +1,6 @@
-import {familyFare,fareText} from './familyFare'
+import {familyFare,fareText,legOf} from './familyFare'
 import {Clips} from './Clips'
-import {conflicts,saveOffer} from './budget'
+import {budget,conflicts,saveOffer} from './budget'
 import CostBar from './CostBar'
 import Chinese from './Chinese'
 import {accountsURL} from './platforms'
@@ -39,7 +39,7 @@ function Quote({init,t,close,patch,rates,notify}){
  function submit(e){
  e.preventDefault()
  if(!q.name.trim()||!q.title.trim()||q.url&&!cleanURL(q.url)||!rates[q.currency])return notify('请检查平台、项目、汇率和链接')
- const item={...q,childPrices:showKids?children.map(n=>n==null?null:n/rates[q.currency]):undefined,id:q.id||crypto.randomUUID(),name:q.name.trim(),title:q.title.trim(),url:cleanURL(q.url),price:Number(q.price)/rates[q.currency],original:Number(q.price),rate:rates[q.currency],stamp:new Date().toLocaleString('zh-CN')}
+ const item={...q,direction:q.kind===1?legOf(q):undefined,childPrices:showKids?children.map(n=>n==null?null:n/rates[q.currency]):undefined,id:q.id||crypto.randomUUID(),name:q.name.trim(),title:q.title.trim(),url:cleanURL(q.url),price:Number(q.price)/rates[q.currency],original:Number(q.price),rate:rates[q.currency],stamp:new Date().toLocaleString('zh-CN')}
  if(replace&&clashes.some(o=>o.booked))return notify('已有预约，请先更改原预约标记，或选择同时计入')
  patch(current=>({offers:saveOffer(current.offers,item,replace)}));notify('已保存报价，行程费用已更新');close()
  }
@@ -50,7 +50,10 @@ function Quote({init,t,close,patch,rates,notify}){
  <label>{q.sourceAt?'平台金额（请核对税费）':'含税金额'}<input type="number" min="0" max="100000000" step=".01" required {...field('price')}/></label>
  <label>币种<select {...field('currency')}>{[...new Set([...Object.keys(rates),q.currency])].map(c=><option key={c}>{c}</option>)}</select></label>
  <label>计价方式<select value={q.unit} onChange={e=>set({...q,unit:e.target.value,confirmedUnit:true})}>{Object.entries(units).filter(([k])=>k==='all'||(q.kind===2?k==='night':k==='person'||k==='adult'||ages(t).length>0&&k==='child')).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
- <label>使用日期<input type="date" min={t.start} max={t.end} required {...field('date')}/></label>
+ {q.kind===1&&<label className="full">机票行程<select aria-label="机票行程" disabled={!!q.sourceAt} value={legOf(q)} onChange={e=>set({...q,direction:e.target.value,date:e.target.value==='返程'?t.end:t.start})}>
+  <option value="">往返</option><option>去程</option><option>返程</option>
+ </select></label>}
+ <label>使用日期<input type="date" readOnly={q.kind===1&&!!legOf(q)} min={t.start} max={t.end} required {...field('date')}/></label>
  {q.kind===2&&<small className="full">{stay.estimate?'平台未注明单位，暂按每间每晚估算。若是全程总价，请切换计价方式。':''}每间每晚{stay.nightly?'':'均价'} {stay.perNight?.toFixed(2)} {q.currency} × {stay.rooms} 间 × {stay.nights} 晚，合计 {stay.amount.toFixed(2)} {q.currency}</small>}
  {hotel&&stayCost(init,t).estimate&&q.unit==='night'&&<label className="check full"><input type="checkbox" checked={!!q.confirmedUnit} onChange={e=>set({...q,confirmedUnit:e.target.checked})}/>已核实是每间每晚价</label>}
  {showKids&&previewFare&&!previewFare.extra&&<>
@@ -63,7 +66,7 @@ function Quote({init,t,close,patch,rates,notify}){
  <label className="check"><input type="checkbox" checked={q.selected} disabled={q.booked} onChange={()=>set({...q,selected:!q.selected})}/>加入攻略</label>
  <label className="check"><input type="checkbox" checked={q.booked} onChange={()=>set({...q,booked:!q.booked,selected:true})}/>已在平台预约</label>
  {clashes.length>0&&<label className="full">已有{categories[q.kind]}方案<select value={replace?'replace':'add'} onChange={e=>toggle(e.target.value==='replace')}><option value="replace">替换原方案，保留原报价记录</option><option value="add">同时计入，累加金额</option></select></label>}
- {q.direction&&<small className="full">仅含{q.direction} · {q.memo}</small>}
+ {q.kind===1&&legOf(q)&&<small className="full">此项为{legOf(q)}。往返预算会保留已选的另一程，缺少时自动匹配当日报价。</small>}
  <small className="full">仅记录已完成的预约，不代下单。请勿填写证件号或付款信息。</small>
  <button className="primary full">保存报价</button></form></Modal>
 }
@@ -120,12 +123,12 @@ function MarketReport({t}){
  return rows.length?<><h3>自动查价记录</h3><p>各平台最近返回的部分候选项目，仅供比较，选用后按确认的计价方式计入费用。</p>
  {rows.map((r,i)=><p key={i}>{categories[r.kind]} · <a href={cleanURL(r.url)}><Chinese text={r.name}/> ↗</a>{r.via&&'（经 '+platformCN(r.via)+(r.ad?' · 推广':'')+'）'} · <Chinese text={r.kind===1?flightTitle(r.title):r.title}/> · {r.price} {r.currency}（{r.basis}） · {new Date(r.at).toLocaleString('zh-CN')}</p>)}</>:null
 }
-function Report({t,fmt,dining,rates}){
- const selected=chosen(t),totalSelected=selected.reduce((v,q)=>v+total(q,t),0)
+function Report({t,fmt,dining,costs}){
+ const selected=chosen(t)
  return <article className="report">
  <h2>{t.to} · {days(t)} 天旅行攻略</h2><p>{t.from} → {t.to}　{t.start} 至 {t.end}　{party(t)} · {t.rooms} 间房 · {days(t)-1} 晚</p>
- <CostBar report {...{t,rates,fmt}}/><h3>预算与预约</h3><p>已选项目{selected.some(q=>familyFare(q,t)?.estimated||q.kind===2&&stayCost(q,t).estimate)?'暂估':'合计'}　<strong>{selected.length?fmt(totalSelected):'待补充'}</strong>　已预约 {selected.filter(q=>q.booked).length} / {selected.length} 项</p>
- {[1,2,3].map(k=><section key={k}><h4>{categories[k]}</h4>{selected.filter(q=>q.kind===k).map(q=><p key={q.id}>{q.date} · <Chinese text={q.title} local/>　{fmt(total(q,t))}　{fareText(q,t,fmt)}　{q.booked?'已预约':'待预约'}　{q.url?<a href={q.url}><Chinese text={q.name} local/> ↗</a>:q.name}<br/>{q.memo}</p>)}{!selected.some(q=>q.kind===k)&&<p>尚未选择 · <a href={providers(t)[k][k===3?0:1].url}>去查询 ↗</a></p>}</section>)}
+ <CostBar report {...{t,costs,fmt}}/><h3>已选方案与预约</h3><p>已选 {selected.length} 项 · 已预约 {selected.filter(q=>q.booked).length} 项。{costs.lines[0].automatic&&'自动匹配的航班需另行确认。'}</p>
+ {[1,2,3].map(k=><section key={k}><h4>{categories[k]}</h4>{selected.filter(q=>q.kind===k).map(q=><p key={q.id}>{q.kind===1&&(legOf(q)||'往返')+' '}{q.date} · <Chinese text={q.title} local/>　{fmt(total(q,t))}　{fareText(q,t,fmt)}　{q.booked?'已预约':'待预约'}　{q.url?<a href={q.url}><Chinese text={q.name} local/> ↗</a>:q.name}<br/>{q.memo}</p>)}{!selected.some(q=>q.kind===k)&&<p>尚未选择 · <a href={providers(t)[k][k===3?0:1].url}>去查询 ↗</a></p>}</section>)}
  <DiningReport {...{t,dining}}/>
  <MarketReport t={t}/>
  {(t.flightRoutes?.length>0||t.airRefs?.some(q=>q.at>Date.now()-86400000))&&<FlightRoutes t={t} routes={t.flightRoutes} report/>}
@@ -163,6 +166,19 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  if(m?.type==='waygo-quote'&&m.trip===t.id&&[1,2,3].includes(m.kind)&&typeof m.title==='string'&&typeof m.url==='string'&&typeof m.name==='string'){
  edit({title:m.title.slice(0,140),name:m.name,kind:m.kind,price:Number(m.price)||'',currency:rates[m.currency]?m.currency:'CNY',url:cleanURL(m.url)})}}
  window.addEventListener('message',receive);window.postMessage({type:'waygo-hello'},location.origin);return()=>window.removeEventListener('message',receive)},[t.id,rates])
+ const [,redraw]=useState(0)
+ useEffect(()=>{const timer=setInterval(()=>redraw(n=>n+1),60000);return()=>clearInterval(timer)},[])
+ const costs=budget(t,rates)
+ function adopt(rows){
+  if(rows.some(q=>q.at<=Date.now()-1800000))return notify('报价已过期，请重新查价')
+  const additions=rows.map(q=>({
+   ...q,id:crypto.randomUUID(),selected:true,booked:false,url:cleanURL(q.url),sourceAt:q.at,
+   stamp:new Date().toLocaleString('zh-CN'),date:q.date||t.start,memo:[q.basis,q.note].filter(Boolean).join(' · ')
+  }))
+  if(additions.some(q=>items.some(item=>conflicts(item,q))))return notify('已有同程方案，请在机票列表中选择替换')
+  patch(current=>({offers:additions.reduce((offers,q)=>saveOffer(offers,q),current.offers)}))
+  notify('已选用往返方案，未代订')
+ }
  function setOffer(q,p){
   if(p.selected&&t.offers.some(o=>conflicts(o,{...q,...p})))return edit({...q,...p,price:q.original})
   patch({offers:t.offers.map(o=>o.id===q.id?{...o,...p}:o)})
@@ -179,7 +195,7 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  <button className="back" onClick={()=>navigate('home')}><ArrowLeft size={17}/>返回探索</button>
  <div className="row between wrapline summary"><div><h1>{t.from} → {t.to}</h1><p>{t.start} 至 {t.end}　{days(t)} 天 {days(t)-1} 晚　{party(t)} · {t.rooms} 间房</p></div><div className="row wrapline"><a className="platformLogin" href={accountsURL} target="_blank" rel="noreferrer">平台登录与验证 ↗</a><button className="outline" onClick={()=>change(!editing)}><SlidersHorizontal size={16}/>修改搜索</button><button className="primary small" onClick={()=>preview(true)}><ClipboardList size={17}/>生成攻略</button></div></div>
  {editing&&<><p className="muted">新条件将保存为独立行程，原行程保留在「我的行程」。</p><SearchBox compact value={draft} setValue={setDraft} {...{run:search,tab,setTab:mode}}/></>}
- <CostBar {...{t,rates,fmt,patch}} mode={jump}/>
+ <CostBar {...{t,costs,fmt,patch,adopt}} mode={jump}/>
  <div className="workTabs">{[...categories,'米其林餐厅'].map((n,k)=><button className={tab===k?'on':''} key={k} onClick={()=>{mode(k);setQuery('')}}>{k===4?'路线攻略':n}</button>)}</div>
  <div className="workGrid"><div className="blocks">
  {tab===4&&<Planner {...{t,patch,notify,findTickets}}/>}
@@ -190,21 +206,22 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  </section>}
  {compare&&<section className="box"><div className="row between wrapline"><h3>已保存报价</h3><input className="keyword" placeholder="筛选同款或平台" value={query} onChange={e=>setQuery(e.target.value)}/></div>
  <p className="muted">选用平台结果并确认计价方式后，系统按全程总价排序。</p>
- {offers.length?offers.map(q=><article key={q.id} className="offer"><div><strong><Chinese text={q.title} local/></strong><p>{categories[q.kind]} · <Chinese text={q.name} local/> · {q.original} {q.currency} / {units[q.kind===2&&stayCost(q,t).nightly?'night':q.unit]} {q.booked?'· 已预约':''}</p>{q.kind===1&&q.unit==='adult'&&<small>{fareText(q,t,fmt)}</small>}<small>{q.stamp} {q.url&&<a className="link" href={q.url} target="_blank" rel="noreferrer">去预订 ↗</a>}</small></div><div className="offerActions"><strong>{(familyFare(q,t)?.estimated||q.kind===2&&stayCost(q,t).estimate)&&'暂估 '}{fmt(total(q,t))}</strong><div className="row"><button aria-label="编辑" onClick={()=>edit({...q,price:q.original})}><Edit3 size={16}/></button><button aria-label="删除" onClick={()=>{if(confirm('删除这条报价？'))patch({offers:t.offers.filter(x=>x.id!==q.id)})}}><Trash2 size={16}/></button><button className="chip" onClick={()=>q.booked?notify('请先在编辑中取消已预约标记'):setOffer(q,{selected:!q.selected})}>{q.selected?'✓ 已加入':'加入攻略'}</button></div></div></article>):<button className="outline" onClick={()=>edit({kind:tab||1})}><Plus size={16}/>补录报价</button>}
+ {offers.length?offers.map(q=><article key={q.id} className="offer"><div><strong><Chinese text={q.title} local/></strong><p>{categories[q.kind]}{q.kind===1?' · '+(legOf(q)||'往返'):''} · <Chinese text={q.name} local/> · {q.original} {q.currency} / {units[q.kind===2&&stayCost(q,t).nightly?'night':q.unit]} {q.booked?'· 已预约':''}</p>{q.kind===1&&q.unit==='adult'&&<small>{fareText(q,t,fmt)}</small>}<small>{q.stamp} {q.url&&<a className="link" href={q.url} target="_blank" rel="noreferrer">去预订 ↗</a>}</small></div><div className="offerActions"><strong>{(familyFare(q,t)?.estimated||q.kind===2&&stayCost(q,t).estimate)&&'暂估 '}{fmt(total(q,t))}</strong><div className="row"><button aria-label="编辑" onClick={()=>edit({...q,price:q.original})}><Edit3 size={16}/></button><button aria-label="删除" onClick={()=>{if(confirm('删除这条报价？'))patch({offers:t.offers.filter(x=>x.id!==q.id)})}}><Trash2 size={16}/></button><button className="chip" onClick={()=>q.booked?notify('请先在编辑中取消已预约标记'):setOffer(q,{selected:!q.selected})}>{q.selected?'✓ 已加入':'加入攻略'}</button></div></div></article>):<button className="outline" onClick={()=>edit({kind:tab||1})}><Plus size={16}/>补录报价</button>}
  {offers.length>0&&<button className="link" onClick={()=>edit({kind:tab||1})}>补录报价</button>}
  <details><summary>浏览器查价助手</summary><p className="muted">若原站需要登录，可安装<a className="link" href="./waygo-helper.zip" download>查价助手</a>，在 Chrome 或 Edge 的扩展程序开发者模式中加载解压后的目录。刷新本站，在平台状态中使用扩展查询。</p></details>
  </section>}
  {tab===0&&<Dining {...{t,dining,patch,notify,mode}} preview/>}
  {compare&&<Planner {...{t,patch,notify,findTickets}}/>}
  </div>
- <aside className="blocks"><section className="box budget"><h3>已选报价{items.some(q=>familyFare(q,t)?.estimated||q.kind===2&&stayCost(q,t).estimate)?'暂估':'小计'}</h3><div className="big">{items.length?fmt(items.reduce((n,q)=>n+total(q,t),0)):'待选方案'}</div><small>已选 {items.length} 项 · 已预约 {items.filter(q=>q.booked).length} 项</small>
- {[1,2,3].map(k=>{const a=items.filter(q=>q.kind===k);return <button className="row between subtotal" key={k} onClick={()=>jump(k)}>{categories[k]}<span>{a.length?fmt(a.reduce((n,q)=>n+total(q,t),0)):'去比价 ›'}</span></button>})}
-  {items.filter(q=>q.kind===1&&q.unit==='adult').map(q=><small key={q.id}>{q.direction} {fareText(q,t,fmt)}</small>)}
+ <aside className="blocks"><section className="box budget"><h3>{costs.estimated?'行程预估费用':'行程费用'}{costs.missing.length>0&&costs.amount!=null?' · 部分':''}</h3><div className="big">{costs.amount!=null?fmt(costs.amount):'待选方案'}</div><small>已选 {items.length} 项 · 已预约 {items.filter(q=>q.booked).length} 项</small>
+ {costs.lines.map(q=><button className="row between subtotal" key={q.kind} onClick={()=>jump(q.kind)}>{q.kind===1?'往返机票':q.name}<span>{q.value!=null?fmt(q.value):q.pending?q.pending+'待补价':'去比价 ›'}</span></button>)}
+ {costs.extra.filter(q=>q.value!=null).map(q=><div className="row between subtotal" key={q.name}>{q.name}<span>{fmt(q.value)}</span></div>)}
+ {costs.lines[0].legs.map(leg=>leg.value!=null&&<small key={leg.direction}>{leg.direction} · {fmt(leg.value)}{leg.automatic?' · 自动匹配':''}</small>)}
  <small>总价按 {travelers(t)} 人、{t.rooms} 间、{days(t)-1} 晚计算。{rateDate?'汇率参考 汇率数据 Frankfurter · '+rateDate:'未加载在线汇率，仅支持人民币。'}</small>
  <button className="primary" onClick={()=>preview(true)}>查看攻略汇报 <ArrowUpRight size={17}/></button></section>
  <section className="box"><h3>旅行备忘</h3><textarea value={t.notes} onChange={e=>patch({notes:e.target.value})} placeholder="记录餐厅、交通、行李清单…"/><small>自动保存在本机，随攻略一起导出</small></section>
  <Clips {...{t,patch}} links={groups[4].filter(p=>['去哪儿网','抖音','小红书','Instagram','Google Maps'].includes(p.name))}/></aside></div></div>
  {quote&&<Quote {...{t,patch,rates,notify,init:quote,close:()=>edit(null)}}/>}
- {report&&<Modal title="攻略汇报" close={()=>preview(false)}><div className="row reportTools"><button className="primary small" onClick={()=>download(t)}><Download size={16}/>下载攻略</button><button className="outline" onClick={()=>window.print()}><Printer size={16}/>打印 / PDF</button></div><Report t={t} rates={rates} fmt={fmt} dining={dining}/></Modal>}
+ {report&&<Modal title="攻略汇报" close={()=>preview(false)}><div className="row reportTools"><button className="primary small" onClick={()=>download(t)}><Download size={16}/>下载攻略</button><button className="outline" onClick={()=>window.print()}><Printer size={16}/>打印 / PDF</button></div><Report t={t} costs={costs} fmt={fmt} dining={dining}/></Modal>}
  </div>
 }

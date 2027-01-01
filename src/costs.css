@@ -18,3 +18,11 @@
 .costMain b{line-height:1.4;min-height:32px;display:flex;align-items:center}
 .costBar .costFormula{color:#364c68;line-height:1.55}
 .costBar .costFormula{text-wrap:balance}
+.tripLegs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;margin-top:15px}
+.tripLegs>div{background:#f4f8fe;border-radius:12px;padding:12px 15px;min-width:0;overflow-wrap:anywhere}
+.tripLegs strong{font-size:13px;font-weight:600}
+.tripLegs strong+strong{color:#075cba;font-size:14px}
+.tripLegs small{display:block;line-height:1.5;margin-top:4px;font-size:12px;color:#405571}
+.autoFare{margin-top:10px;gap:5px}
+.autoFare button{font-size:13px;font-weight:600}
+@media print{.tripLegs{display:block}}

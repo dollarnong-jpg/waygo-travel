@@ -160,7 +160,7 @@ function LiveGroup({t,kind,tab,rates,fmt,edit,batch,extension,searching,patch,no
    patch({stops,edited:true});return notify('已加入第 '+(day+1)+' 天')
   }
   if(!rates[q.currency])return notify('暂未取得该币种的汇率，请稍后重试')
-  edit({kind,direction:q.direction,childPrices:q.childPrices,date:q.date||t.start,name:q.name,url:q.url,title:q.title,price:q.price,unit:kind===3&&ages(t).length&&/儿童票$/.test(q.title)?"child":q.unit,currency:q.currency,selected:true,sourceAt:q.at,memo:[q.basis,q.note].filter(Boolean).join(' · ')})
+  edit({kind,from:q.from,to:q.to,number:q.number,direction:q.direction,childPrices:q.childPrices,date:q.date||t.start,name:q.name,url:q.url,title:q.title,price:q.price,unit:kind===3&&ages(t).length&&/儿童票$/.test(q.title)?"child":q.unit,currency:q.currency,selected:true,sourceAt:q.at,memo:[q.basis,q.note].filter(Boolean).join(' · ')})
  }
  return <section className="box live" id={"market-"+kind}>
   <div className="row between wrapline">

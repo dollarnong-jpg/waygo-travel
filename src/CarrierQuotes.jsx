@@ -1,3 +1,4 @@
+import {bestCombination} from './roundTrip'
 import {familyFare,fareText} from './familyFare'
 import React,{useEffect,useRef,useState} from 'react'
 import {officialJobs,directHost,sourcesCN,airlines,officialSites} from './official'
@@ -38,9 +39,8 @@ export function useOfficial(t,kind,generation,patch){
 export default function Official({t,direct:{list,rows},select,notify,fmt}){
  const [open,show]=useState(false)
  if(!list.length)return null
- const bestByLeg=['去程','返程'].map(dir=>rows.filter(q=>q.direction===dir&&q.unit==='adult').sort((a,b)=>a.price-b.price)[0])
- const [out,back]=bestByLeg
- const paired=out&&back&&out.from===back.to&&out.to===back.from&&out.basis===back.basis
+ const [out,back]=bestCombination(t,rows.filter(q=>q.unit==='adult'&&q.currency==='CNY'))
+ const paired=out&&back&&out.basis===back.basis
  const others=airlines(t).filter(s=>!['9C','GX'].includes(s))
  async function copy(){
   const numbers=[...new Set((t.flightRoutes||[]).flatMap(r=>[r.out,r.back].flatMap(l=>l?.schedule?.services?.map(f=>f.number)||[])))]
@@ -64,7 +64,7 @@ export default function Official({t,direct:{list,rows},select,notify,fmt}){
   </React.Fragment>)}
   {list.some(j=>j.rows.length>2)&&<button className="expand" onClick={()=>show(!open)}>{open?'收起':'查看全部直查报价'}</button>}
   {paired&&<div className="pairPrice"><b>两程分购 · 全家往返暂估 {fmt(familyFare(out,t,true).total+familyFare(back,t,true).total)}</b><small>{out.number} ＋ {back.number} · {out.basis.replace('成人单程','')} · {party(t)}</small></div>}
-  {rows.length>0&&<small>以订票页的儿童票、税费、余位及行李为准。选用后计入行程费用。</small>}
+  {rows.length>0&&<small>以订票页的儿童票、税费、余位及行李为准。自动匹配用于往返估算，选用后保留该程报价。</small>}
   <div className="airChecks">{list.filter(j=>!j.rows.length).map(j=><a key={j.key} href={j.source==='ume'?'https://www.umetrip.com/webStatic/about/download.html':j.url} target="_blank" rel="noreferrer">{sourcesCN[j.source]} {j.dir} ↗　{j.status}</a>)}</div>
   {others.length>0&&<small>需到官网查价　{others.map(s=><a key={s} href={officialSites[s][1]} target="_blank" rel="noreferrer">{officialSites[s][0]} ↗　</a>)}</small>}
  </div>
