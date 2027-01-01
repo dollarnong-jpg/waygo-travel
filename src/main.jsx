@@ -1,3 +1,4 @@
+import Brand from './Brand'
 import Deals from './Deals'
 import Accounts from './Accounts'
 import {localService,accountsURL} from './platforms'
@@ -16,6 +17,7 @@ import Guests from './Guests'
 import {sameSearch,validAges,party} from './search'
 import Workspace from './workspace'
 import './style.css'
+import './edition.css'
 const tabs=[Compass,Plane,BedDouble,Ticket,BookOpen]
 const today=iso(new Date())
 const initial={from:'上海',to:'东京',start:shift(today,30),end:shift(today,34),people:2,rooms:1,childAges:[]}
@@ -48,6 +50,29 @@ function SearchBox({value:v,setValue,run,compact=false,tab,setTab}){
  <Guests {...{v,change,close}} open={open==='guests'} toggle={()=>pop(open==='guests'?'':'guests')}/>
  <button className="primary go" onClick={submit}><Search size={21} strokeWidth={2.3}/>{['搜索比价','查机票','查酒店','查门票','查攻略'][tab]}</button>
  </div>{error&&<div className="error">{error}</div>}</div>
+}
+const covers=[
+ ['alps','瑞士 · 布里恩茨湖','因特拉肯'],
+ ['bali','印度尼西亚 · 巴厘岛','巴厘岛'],
+ ['paris','法国 · 巴黎','巴黎'],
+ ['santorini','希腊 · 圣托里尼','圣托里尼']
+]
+function Explore({v,setV,run,tab,setTab}){
+ const [index,choose]=useState(0)
+ const [picture,caption,to]=covers[index]
+ return <section className="hero">
+  <div className="scenery" key={picture}><img fetchPriority="high" src={'./img/'+picture+'.webp'} alt={caption}/></div>
+  <div className="wrap heroText">
+   <h1>下一站，去哪里？</h1>
+   <p>比价机票、酒店和门票，规划你的专属旅程</p>
+   <div className="heroPlaces">
+    <button className="pin" onClick={()=>run({...v,to,toCode:undefined,...(v.from===to?{from:'上海',fromCode:undefined}:{})},4)}><MapPin size={15}/>{caption}<ArrowUpRight size={14}/></button>
+    <div className="coverSwitch">{covers.map(([,label],i)=>
+     <button key={label} aria-label={'切换风景至'+label} aria-pressed={i===index} onClick={()=>choose(i)}/>)}</div>
+   </div>
+  </div>
+  <SearchBox {...{value:v,setValue:setV,run,tab,setTab}}/>
+ </section>
 }
 function App(){
  const [trips,save]=useLocal('trips',[]),[favs,fav]=useLocal('favorites',[]),[money,setMoney]=useLocal('currency','CNY')
@@ -83,24 +108,22 @@ function App(){
  return <>
  <a href="#content" className="skip" onClick={e=>{e.preventDefault();document.querySelector('main').focus()}}>跳到正文</a>
  <header ref={top}><div className="wrap bar">
- <a href="#home" className="brand"><img src="./mark.svg" alt=""/>Waygo <small className="brandCN">远行</small></a>
+ <Brand/>
  <nav>{opts.map(([name,title])=><a href={'#'+name} key={name} className={page===name||(name==='trips'&&active)?'active':''}>{title}</a>)}<a href={accountsURL} target="_blank" rel="noreferrer">平台登录</a></nav>
  <div className="row tools"><button onClick={()=>show(popup==='currency'?'':'currency')}><Globe size={18}/>{currency}<ChevronDown size={14}/></button><i/><a href="#saved" className={'row '+(isFav?'active':'')} aria-label="我的收藏"><Heart size={20} fill={isFav?'currentColor':'none'}/><span>我的收藏</span></a><button className="hamb" aria-label="菜单" aria-expanded={popup==='menu'} onClick={()=>show(popup==='menu'?'':'menu')}><Menu/></button></div>
  {popup==='currency'&&<div className="popover currencies"><strong>比价显示币种</strong>{['CNY','USD','EUR','JPY','HKD','GBP','THB'].map(k=><button key={k} disabled={!rates[k]} onClick={()=>{setMoney(k);show('')}}>{k} · {new Intl.DisplayNames('zh',{type:'currency'}).of(k)} {currency===k&&<Check size={16}/>}</button>)}<small>{rateDate?'参考汇率 · '+rateDate:'等待在线汇率，当前可用人民币'}</small></div>}
  {popup==='menu'&&<div className="popover mobileNav">{opts.map(([n,t])=><a href={'#'+n} onClick={()=>show('')} key={n}>{t}</a>)}<a href={accountsURL} target="_blank" rel="noreferrer">平台登录</a></div>}
  </div></header>
  <main id="content" tabIndex={-1}>
- {isHome&&<section className="hero"><div data-enter><h1>下一站，去哪里？</h1><p>比价机票、酒店和门票，规划你的专属旅程</p>
- <SearchBox {...{value:v,setValue:setV,run,tab,setTab}}/></div>
- <button className="pin" onClick={()=>run({...v,to:'因特拉肯',toCode:undefined},4)}><MapPin size={15}/>瑞士 · 布里恩茨湖</button></section>}
+ {isHome&&<Explore {...{v,setV,run,tab,setTab}}/>}
  {(isHome||isGuide||isFav)&&<section className="wrap discover">
  <div className="row between sectionTitle"><h2>{isHome?'热门目的地':isGuide?'旅行攻略':'我的收藏'}</h2>
- {isHome?<div className="row arrows"><button onClick={()=>setStart((start+cards.length-4)%cards.length)} aria-label="上一组"><ChevronLeft/></button><button onClick={()=>setStart((start+4)%cards.length)} aria-label="下一组"><ChevronRight/></button></div>:<button className="link" onClick={()=>navigate('home')}>返回探索 <ArrowRight size={17}/></button>}</div>
+ {isHome?<div className="row arrows"><button className="allGuides" onClick={()=>navigate('guides')}>全部攻略 <ArrowUpRight size={15}/></button><button onClick={()=>setStart((start+cards.length-4)%cards.length)} aria-label="上一组"><ChevronLeft/></button><button onClick={()=>setStart((start+4)%cards.length)} aria-label="下一组"><ChevronRight/></button></div>:<button className="link" onClick={()=>navigate('home')}>返回探索 <ArrowRight size={17}/></button>}</div>
  {isGuide&&<p className="intro">选择目的地，查看每日路线和预约建议。可在行程中修改出行日期。</p>}
- <div className="cards">{shown.map(c=><article key={c.name} className="card"><button className="picture" onClick={()=>run({...v,to:c.name,toCode:undefined,fromCode:v.from===c.name?undefined:v.fromCode,from:v.from===c.name?'上海':v.from},isGuide?4:0)}><img src={'./img/'+c.img+'.webp'} alt={c.name}/><div className="photoText"><b>{c.name}</b><span>{c.country} · {c.en}</span></div></button>
+ <div className="cards">{shown.map(c=><article key={c.name} className="card"><button className="picture" onClick={()=>run({...v,to:c.name,toCode:undefined,fromCode:v.from===c.name?undefined:v.fromCode,from:v.from===c.name?'上海':v.from},isGuide?4:0)}><img src={'./img/'+c.img+'.webp'} alt={c.name}/><div className="photoText"><b>{c.name}</b><span>{c.country} <i/> <span lang="en">{c.en}</span></span></div></button>
  <button aria-label={'收藏'+c.name} aria-pressed={favs.includes(c.name)} onClick={()=>toggle(c)} className="like"><Heart size={19} fill={favs.includes(c.name)?'#ff405a':'none'}/></button></article>)}</div>
  {!shown.length&&<Empty text="点击目的地右上角的爱心，把想去的地方收藏在这里。" go={()=>navigate('home')}/>}
- {isHome&&<button className="more" onClick={()=>navigate('guides')}>查看全部攻略 <ChevronRight size={16}/></button>}
+
  </section>}
  {isHome&&<Deals v={v}/>}
  {page==='trips'&&<section className="wrap discover"><div className="row between sectionTitle"><h2>我的行程</h2><button className="primary small" onClick={()=>navigate('home')}><Plus size={16}/>新建行程</button></div>

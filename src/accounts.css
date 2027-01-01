@@ -1,14 +1,75 @@
-.accounts{max-width:800px;margin:auto;padding:34px 20px 60px}
-.accounts h1{font-size:30px;margin:40px 0 14px}
-.accounts p{font-size:14px;color:var(--muted);line-height:1.8;margin:10px 0}
-.accountActions{background:#f4f7fb;padding:20px;border-radius:20px;margin:25px 0}
-.accountActions h3,.accountActions .row,.clearProfile{display:flex;align-items:center;gap:8px}
-.accountActions .row{margin-top:14px;flex-wrap:wrap}
-.accountActions .primary{font-size:14px;min-height:42px;padding:10px 16px}
-.accountRow{display:grid;grid-template-columns:1fr 150px 120px 65px;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:16px 0}
-.accountRow small,.accountActions small{display:block;font-size:13px;color:var(--muted);margin-top:6px}
-.accountRow span,.clearProfile{font-size:13px;color:var(--muted)}
-.platformLogin{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:#056bc9}
-@media(max-width:640px){.accountRow{grid-template-columns:1fr 1fr}.accountRow .clearProfile{justify-content:center}.accountRow span{text-align:right}}
-
-.accounts .accountActions .primary{max-width:100%}
+.accountsPage{min-height:100vh;background:var(--soft)}
+.accountsPage .wrap{max-width:1040px}
+.localStatus,.accountProgress,.accountActions .row,.accountActions summary,.clearProfile,.accountFilters,.platformSymbol,.accountState{display:flex;align-items:center;gap:8px}
+.localStatus{font-size:14px;color:var(--muted)}
+.accounts{padding:38px 0 72px}
+.accountHeading h1{font-size:36px}
+.accounts p{font-size:15px;line-height:1.75;color:var(--muted);margin:10px 0}
+.accountActions{background:linear-gradient(90deg,#083d3bea 0%,#0b4746eb 56%,#0a47464d 98%),url(/img/alps.webp) center 56%/cover;border-radius:19px;padding:25px 30px;color:white;margin:25px 0 26px}
+.accountProgress{flex-wrap:wrap;gap:14px}
+.accountProgress h3{font-size:17px;font-weight:500}
+.accountProgress b{font-size:24px;font-weight:650}
+.accountProgress progress{height:6px;width:150px;appearance:none;border:none;background:#ffffff33;border-radius:4px;overflow:hidden}
+.accountProgress progress::-webkit-progress-bar{background:transparent}
+.accountProgress progress::-webkit-progress-value{background:#94e4cb;border-radius:4px}
+.accountProgress progress::-moz-progress-bar{background:#94e4cb}
+.accountProgress span{font-size:14px;color:#ffdfb0}
+.accountActions .row{margin:18px 0 13px;gap:10px;flex-wrap:wrap}
+.accountActions .primary,.accountActions .chip{min-height:40px;padding:9px 15px;font-size:14px;line-height:1.45;background:white;color:var(--deep);white-space:normal;border-radius:10px}
+.accountActions .chip{color:white;background:#124d4de8;border:1px solid #ffffff59}
+.accountActions .primary:hover{background:#dcfcf3}
+.accountActions summary{list-style:none;font-size:13px;color:#e1f6f2;cursor:pointer;gap:5px;width:fit-content}
+.accountActions summary::-webkit-details-marker{display:none}
+.accountActions details[open] svg:last-child{transform:rotate(180deg)}
+.accountActions p,.accountActions small{color:white;font-size:14px;max-width:680px;display:block}
+.accountActions small:not(:empty){margin-top:10px}
+.accountFilters{margin:0 0 15px;gap:6px}
+.accountFilters button{font-size:14px;padding:9px 17px;border-radius:22px;color:var(--muted)}
+.accountFilters button[aria-pressed=true]{background:var(--deep);color:white}
+.accountTable{background:white;padding:0 25px;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.accountTable .noPlatforms{padding:42px 0;text-align:center}
+.accountRow{display:grid;grid-template-columns:40px minmax(135px,1fr) minmax(130px,1.25fr) minmax(135px,1fr) 106px 60px;align-items:center;gap:14px;padding:18px 0}
+.accountRow+.accountRow{border-top:1px solid var(--line)}
+.accountRow b{font-size:16px;line-height:1.5;font-weight:600}
+.accountRow small{display:block;font-size:13px}
+.platformSymbol{height:40px;width:40px;justify-content:center;background:var(--tint);color:var(--accent);border-radius:12px}
+.platformSymbol[data-type="酒店"]{background:#edf3fc;color:#395e8e}
+.platformSymbol[data-type="门票"]{background:#fbf2e4;color:#875327}
+.platformSymbol[data-type="攻略"]{background:#f4effa;color:#715086}
+.accountState,.clearProfile{font-size:13px;color:var(--muted)}
+.accountState:before{content:"";border-radius:50%;width:7px;height:7px;flex:none;background:#b0bdbb}
+.accountState.ready{color:var(--accent)}
+.accountState.ready:before{background:#07947f}
+.accountState.warn{color:#875327}
+.accountState.warn:before{background:#d6822b}
+.clearProfile{gap:3px;min-height:36px}
+.clearProfile:hover{color:#a92036}
+.platformLogin{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--accent)}
+@media(max-width:930px){
+ .accountRow{grid-template-columns:40px 1fr 1fr 105px 58px}
+ .accountRow .platformTypes{grid-column:2;grid-row:2}
+ .accountRow{row-gap:1px}
+ .accountRow>*:not(.platformTypes,:nth-child(2)){grid-row:1/3}
+ .accountRow>div:nth-child(2){grid-column:2;grid-row:1}
+}
+@media(max-width:690px){
+ .accounts{padding-top:26px}
+ .accountHeading h1{font-size:28px}
+ .accountHeading p{font-size:14px}
+ .accountActions{padding:18px;margin:17px 0;background-position:60% center}
+ .accountProgress{gap:9px}
+ .accountProgress progress{width:74px}
+ .accountActions .row{gap:8px}
+ .accountActions .row button{font-size:13px;padding:9px 10px}
+ .accountFilters{justify-content:space-between}
+ .accountFilters button{padding:9px 12px;font-size:13px}
+ .accountTable{padding:0 15px}
+ .accountRow{grid-template-columns:35px 1fr auto;column-gap:9px;padding:15px 0}
+ .accountRow .platformSymbol{width:35px;height:35px;align-self:start}
+ .accountRow .accountState{grid-area:1/3;justify-content:end;font-size:12px}
+ .accountRow .accountState:before{width:5px;height:5px}
+ .accountRow .platformTypes{grid-area:2/2/3/4;font-size:12px}
+ .accountRow button.chip{grid-area:3/2;margin-top:6px;justify-self:start}
+ .accountRow .clearProfile{grid-area:3/3;justify-self:end;margin-top:6px}
+ .accountRow b{font-size:15px}
+}

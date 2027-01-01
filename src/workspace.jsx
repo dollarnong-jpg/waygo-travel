@@ -1,3 +1,4 @@
+import reportCSS from './report-export.css?raw'
 import {familyFare,fareText,legOf} from './familyFare'
 import {Clips} from './Clips'
 import {budget,conflicts,saveOffer} from './budget'
@@ -9,7 +10,7 @@ import MapView from './RouteMap'
 import {flightTitle} from './airports'
 import FlightRoutes from './FlightRoutes'
 import React,{useState,useEffect,useRef} from 'react'
-import {ArrowLeft,ArrowUpRight,ChevronDown,ChevronUp,Check,CirclePlus,Download,Edit3,MapPin,Plus,Printer,Route,Trash2,X,Navigation,SlidersHorizontal,ClipboardList,RefreshCw,Globe,CalendarDays,ExternalLink} from 'lucide-react'
+import {ArrowRight,ArrowLeft,ArrowUpRight,ChevronDown,ChevronUp,Check,CirclePlus,Download,Edit3,MapPin,Plus,Printer,Route,Trash2,X,Navigation,SlidersHorizontal,ClipboardList,RefreshCw,Globe,CalendarDays,ExternalLink} from 'lucide-react'
 import {ages,criteria,party,travelers} from './search'
 import {city} from './places'
 import {routeDay,regroup,catalog as allPlaces} from './itinerary'
@@ -142,7 +143,7 @@ function Report({t,fmt,dining,costs}){
 }
 const isoNow=()=>new Date().toLocaleDateString('zh-CN')
 function download(t){
- const html='<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waygo 旅行攻略</title><style>body{font:16px/1.7 system-ui;color:#1d2633;margin:5% auto;max-width:780px;padding:0 22px}section{break-inside:avoid;border-bottom:1px solid #eee;padding:10px 0}h4,p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}h3{margin-top:32px;color:#065fc2}a{color:#0072df;text-decoration:none}.original{display:block;color:#666;font-size:.8em}</style>'+document.querySelector('.report').outerHTML+'</html>'
+ const html='<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Waygo 旅行攻略</title><style>'+reportCSS+'</style>'+document.querySelector('.report').outerHTML+'</html>'
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=t.to+'旅行攻略-'+t.start+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,notify,run,SearchBox,navigate}){
@@ -155,7 +156,7 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  window.postMessage({type:'waygo-open',trip:t.id,links:groups[k]},location.origin)
  notify('已请求批量查价，请在新标签页完成必要的日期确认或登录。')
  }
- const fmt=n=>new Intl.NumberFormat('zh-CN',{style:'currency',currency,maximumFractionDigits:2}).format(n*rates[currency])+' '+currency
+ const fmt=n=>new Intl.NumberFormat('zh-CN',{style:'currency',currency,maximumFractionDigits:2}).format(n*rates[currency])+'\u00a0'+currency
  const items=chosen(t),offers=t.offers.filter(q=>(!tab||q.kind===tab)&&(q.title+q.name).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.kind-b.kind||total(a,t)-total(b,t))
  useEffect(()=>{function receive(e){if(e.origin!==location.origin||e.source!==window)return
  const m=e.data;if(m?.type==='waygo-ready')ext(true)
@@ -193,7 +194,10 @@ export default function Workspace({t,mode,tab,patch,currency,rates,rateDate,noti
  const compare=tab<4
  return <div className="workspace"><div className="wrap">
  <button className="back" onClick={()=>navigate('home')}><ArrowLeft size={17}/>返回探索</button>
- <div className="row between wrapline summary"><div><h1>{t.from} → {t.to}</h1><p>{t.start} 至 {t.end}　{days(t)} 天 {days(t)-1} 晚　{party(t)} · {t.rooms} 间房</p></div><div className="row wrapline"><a className="platformLogin" href={accountsURL} target="_blank" rel="noreferrer">平台登录与验证 ↗</a><button className="outline" onClick={()=>change(!editing)}><SlidersHorizontal size={16}/>修改搜索</button><button className="primary small" onClick={()=>preview(true)}><ClipboardList size={17}/>生成攻略</button></div></div>
+ <div className="row between wrapline summary"><div className="tripName">
+  <h1>{t.from} <ArrowRight aria-label="前往" size={28}/> {t.to}</h1>
+  <p><span><CalendarDays size={15}/>{t.start} 至 {t.end}</span><span>{days(t)} 天 {days(t)-1} 晚</span><span>{party(t)} · {t.rooms} 间房</span></p>
+ </div><div className="row wrapline"><a className="platformLogin" href={accountsURL} target="_blank" rel="noreferrer">平台登录与验证 ↗</a><button className="outline" onClick={()=>change(!editing)}><SlidersHorizontal size={16}/>修改搜索</button><button className="primary small" onClick={()=>preview(true)}><ClipboardList size={17}/>生成攻略</button></div></div>
  {editing&&<><p className="muted">新条件将保存为独立行程，原行程保留在「我的行程」。</p><SearchBox compact value={draft} setValue={setDraft} {...{run:search,tab,setTab:mode}}/></>}
  <CostBar {...{t,costs,fmt,patch,adopt}} mode={jump}/>
  <div className="workTabs">{[...categories,'米其林餐厅'].map((n,k)=><button className={tab===k?'on':''} key={k} onClick={()=>{mode(k);setQuery('')}}>{k===4?'路线攻略':n}</button>)}</div>

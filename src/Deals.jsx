@@ -51,7 +51,7 @@ export default function Deals({v}){
     <h3><Chinese text={q.title} local={/[一-龥]/.test(q.title)} hint="旅行套餐"/></h3>
     {q.subtitle&&<p><Chinese text={q.subtitle} local={/[一-龥]/.test(q.subtitle)}/></p>}
     <div className="dealBottom">{q.discount&&<span className="dealDiscount"><Tag size={13}/>{q.discount}</span>}
-     <div><b>{q.price.toLocaleString('zh-CN')} {q.currency}</b> 起</div>
+     <div><b>{q.price.toLocaleString('zh-CN')}&nbsp;{q.currency}</b> 起</div>
      <div className="dealMeta"><Chinese text={q.name} cn={platformCN(q.name)}/><span>{new Date(q.at).toLocaleDateString('zh-CN')} <ArrowUpRight size={15}/></span></div>
     </div>
    </a>)}</div>

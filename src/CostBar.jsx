@@ -20,13 +20,13 @@ export function LegDetails({flight,t,fmt,report=false}){
  return <div className="tripLegs">{flight.legs.map(leg=>
   <div key={leg.direction}>
    <div className="row between wrapline">
-    <strong>{leg.direction} · {leg.direction==='返程'?t.end:leg.direction==='往返'?t.start+' 至 '+t.end:t.start}</strong>
+    <strong className="legLabel"><Plane size={14} className={leg.direction==='返程'?'inbound':''}/>{leg.direction} · {leg.direction==='返程'?t.end:leg.direction==='往返'?t.start+' 至 '+t.end:t.start}</strong>
     <strong>{leg.value==null?'待补价':fmt(leg.value)}</strong>
    </div>
    {leg.quotes.map((q,i)=><div key={i}>
     <small>{leg.automatic?'自动匹配':q.booked?'已预约':'已选'} · {platformCN(q.name)} {q.number||q.title}
      {q.taxAdded!=null?' · 同班税费暂估 '+fmt(q.taxAdded)+' / 成人':''}</small>
-    {q.unit==='adult'&&<small>{fareText(q,t,fmt)}</small>}
+    {q.unit==='adult'&&<small className="passengers">{fareText(q,t,fmt).split(' · ').map((part,i)=><span key={i} className="farePart">{part}</span>)}</small>}
     {q.unit==='child'&&<small>儿童 {fmt(q.price)} × {t.childAges.length}</small>}
     {leg.automatic&&report&&cleanURL(q.url)&&<a href={cleanURL(q.url)}>原站核价 ↗</a>}
    </div>)}
@@ -39,7 +39,7 @@ export default function CostBar({t,costs,fmt,mode,patch,report=false,adopt}){
  const childNote=flight.childEstimate?'未单列的儿童票已按同程成人价暂估。':''
  const automatic=lines.some(q=>q.automatic)
  const hotelNote=lines[1].stay?.estimate?'酒店暂按每间每晚估算。':''
- const breakdown=q=>q.stay?(q.stay.nightly?'每间每晚 ':'每间每晚均价 ')+fmt(q.stay.perNight)+' × '+q.stay.rooms+'间 × '+q.stay.nights+'晚':''
+ const breakdown=q=>q.stay?(q.stay.nightly?'每间每晚 ':'每间每晚均价 ')+fmt(q.stay.perNight)+' × '+q.stay.rooms+'间\u00a0×\u00a0'+q.stay.nights+'晚':''
  const money=v=>v==null?'待确认':fmt(v)
  const title=(estimated?'行程预估总费用':'行程总费用')+(missing.length&&amount!=null?' · 部分':'')
  const label=q=>q.kind===1?'往返机票':q.name

@@ -1,6 +1,6 @@
 .food h3{display:flex;align-items:center;gap:8px}
 .food h3 svg,.food .red{color:#ba1837}
-.food a{color:var(--blue)}
+.food a{color:var(--accent)}
 .food .foodName{font-size:17px;font-weight:600;color:inherit;overflow-wrap:anywhere}
 .food article{padding:17px 0 13px;border-top:1px solid var(--line)}
 .food strong,.food article .row:last-child{font-size:13px}
@@ -15,15 +15,15 @@
 .mealCanvas{height:clamp(310px,43vh,460px);border-radius:16px;background:#ebf1f6;isolation:isolate;z-index:0}
 .mealPin{background:#597387;color:#fff;border-radius:20px;box-shadow:0 1px 5px #1a38533b;display:grid;place-items:center;border:2px solid white;font:600 12px system-ui;cursor:pointer}
 .mealPin.star{background:#ba1837}.mealPin.bib{background:#a75e07}.mealPin.cluster{background:white;color:#194669;border-color:#c8dbee}.mealPin.current{outline:4px solid #0c83ff68;z-index:3000!important}
-.mealLegend{display:flex;align-items:center;gap:6px 15px;flex-wrap:wrap;margin:10px 0 6px;color:#536476;font-size:12px}
+.mealLegend{display:flex;align-items:center;gap:6px 15px;flex-wrap:wrap;margin:10px 0 6px;color:var(--muted);font-size:12px}
 .mealLegend span:first-child{color:#ba1837}.mealLegend span:nth-child(2){color:#995408}
-.mealMap>small{font-size:11px}.mealCard{background:#f4f8fc;border-radius:14px;padding:15px;font-size:14px}.mealCard p{margin:7px 0}.mealCard select{max-width:100%;margin-bottom:10px}
+.mealMap>small{font-size:11px}.mealCard{background:var(--soft);border-radius:14px;padding:15px;font-size:14px}.mealCard p{margin:7px 0}.mealCard select{max-width:100%;margin-bottom:10px}
 
 .mealPin sup{position:absolute;top:-8px;right:-8px;color:#223955;background:white;border-radius:14px;font-size:10px;padding:2px 4px;box-shadow:0 1px 5px #1a38533b}
 .mealPin:after{content:'';position:absolute;bottom:-5px;border:5px solid transparent;border-top-color:white;border-bottom:none}
 .menuPrice b{color:#ab1735;font-weight:600}.menuPrice a{font-size:12px}
 .mealCanvas .mealPin{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 .mealMenuList{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px}
-.mealMenuList button{padding:8px 12px;flex:none;text-align:left;font-size:12px;background:#f5f7fa;color:#354963;border-radius:12px}
+.mealMenuList button{padding:8px 12px;flex:none;text-align:left;font-size:12px;background:var(--soft);color:#354963;border-radius:12px}
 .mealMenuList button[aria-pressed=true]{background:#ffeff2}
 .mealMenuList b{display:block;color:#ba1837;font-size:14px;margin-bottom:3px}

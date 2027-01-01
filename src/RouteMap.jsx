@@ -44,7 +44,7 @@ async function vector(el,points,dispose){
  })
  if(dispose.closed||coords.length<2)return
  map.addSource('waygo-path',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:coords}}})
- map.addLayer({id:'waygo-path',type:'line',source:'waygo-path',paint:{'line-color':'#0676ed','line-width':3,'line-dasharray':[2,2]}})
+ map.addLayer({id:'waygo-path',type:'line',source:'waygo-path',paint:{'line-color':'#006c64','line-width':3,'line-dasharray':[2,2]}})
 }
 async function simple(el,points,dispose){
  const {default:L}=await import('leaflet')
@@ -59,7 +59,7 @@ async function simple(el,points,dispose){
   const pos=[p.lat,p.lng];coords.push(pos)
   L.marker(pos,{title:p.name,icon:L.divIcon({className:'routeSimple',html:markerText(p,i,dispose.pick),iconSize:[28,28]})}).addTo(map)
  })
- L.polyline(coords,{color:'#0578ee',weight:3,dashArray:'6 7'}).addTo(map)
+ L.polyline(coords,{color:'#006c64',weight:3,dashArray:'6 7'}).addTo(map)
  map.fitBounds(coords,{padding:[40,40],maxZoom:15})
 }
 export default function RouteMap({points,city}){
