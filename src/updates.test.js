@@ -154,3 +154,43 @@ test('同一酒店同时展示两种价时优先全程价，不用卡片中首�
  assert.equal(stayCost(night,trip).amount,1351)
  assert.equal(stayCost(night,trip).estimate,false)
 })
+
+import {accountAction} from './platforms.js'
+import {blocked} from '../service/sources.mjs'
+test('真实登录墙和验证分别处理，目的地、日期、登录优惠和已关闭状态不触发重复登录',()=>{
+ const base='https://www.trip.com/hotels/'
+ assert.equal(accountAction(blocked(base,'请完成验证',200)),'去验证')
+ assert.equal(accountAction(blocked(base+'login','',200)),'去登录')
+ assert.equal(accountAction(blocked(base,'',401)),'去登录')
+ for(const s of [blocked(base+'?return=/login','登录享优惠',200),'已关闭验证窗口','目的地未匹配','需确认入住和退房日期','已从原站回读','等待原站验证后返回搜索页','查询超时'])assert.equal(accountAction(s),'')
+})
+
+import {rentalRows,checkStay} from '../service/directHotels.mjs'
+import {listingPrice,hotels,flightRows} from '../service/extract.mjs'
+import {sellerPrices} from '../service/hotelPrices.mjs'
+test('按原站标出的外币解析酒店、商家与机票，不把新元当美元或人民币',()=>{
+ assert.deepEqual(listingPrice('SGD 143'),{price:143,currency:'SGD'})
+ assert.deepEqual(listingPrice('$1,234.56 SGD'),{price:1234.56,currency:'SGD'})
+ assert.equal(listingPrice('$120'),null)
+ const hotel=hotels('城市 · 15,000 个结果\n湖景酒店\nSGD 143\n湖景酒店（4 星级酒店）的设施。')[0]
+ assert.equal(hotel.currency,'SGD')
+ const result=sellerPrices(hotel,[{text:'Booking.com\nSGD 122\n获取价格'},{text:'Agoda\n¥200\n访问网站'}])
+ assert.deepEqual(result.map(r=>[r.seller,r.currency,r.price]),[['Booking.com','SGD',122]])
+ assert.equal(flightRows('17:30\n21:10\n航空公司\n直飞\nSGD 290')[0].currency,'SGD')
+})
+test('房源识别同月缩写、客人数量与折后全程价，排除原价、分期和错误晚数',()=>{
+ const t={...trip,to:'吉隆坡'}
+ const header='Kuala Lumpur的房源 1月24日至31日 3 位客人'
+ assert.equal(checkStay(t,header),'')
+ assert.ok(checkStay(t,header.replace('31日','30日')))
+ assert.ok(checkStay(t,header.replace('3 位','2 位')))
+ const card={title:'公寓',path:'/rooms/123',text:'$652 SGD\n$510 SGD\n$510 SGD / 7 晚, 原价 $652 SGD\n今日先付 $0'}
+ const rows=rentalRows(t,[card,card])
+ assert.equal(rows.length,1)
+ assert.equal(rows[0].price,510)
+ assert.equal(rows[0].unit,'all')
+ assert.equal(rows[0].currency,'SGD')
+ assert.match(rows[0].url,/check_out=2027-01-31/)
+ assert.equal(rentalRows({...t,rooms:2},[card]).length,0)
+ assert.equal(rentalRows(t,[{...card,text:card.text.replace('7 晚','8 晚')}]).length,0)
+})

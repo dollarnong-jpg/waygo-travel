@@ -1,3 +1,4 @@
+import {listingPrice} from './extract.mjs'
 import {travelers} from '../src/search.js'
 import {matchesDate} from './flightCheck.mjs'
 
@@ -8,12 +9,13 @@ export function sellerPrices(hotel,links,t){
  for(const {text,ad} of links){
   const lines=text.split('\n').map(x=>x.trim()).filter(Boolean)
   const [seller]=lines
-  const money=lines.filter(x=>/^[¥￥]\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/.test(x))
+  const money=lines.map(listingPrice).filter(Boolean)
   if(!seller||seller.length>65||money.length!==1||!lines.some(x=>/^(获取价格|访问网站)$/.test(x)))continue
   if(/房间|家庭间|双人间|套房|位房客|客房|价格|^¥|^￥|^赞助商|^访问/.test(seller))continue
   if(!lines.includes('官方网站')&&!/^[a-z0-9.-]+\.[a-z]{2,}$|^(?:Agoda|Expedia|Hostelworld|Trip|携程旅行|携程|美团|飞猪|去哪儿网|爱彼迎|Traveloka|Tripadvisor|Klook|Priceline|Vio|Airbnb|Kayak|Trivago|ZenHotels|HotelsCombined|Hopper|Tripbtoz|途牛|同程旅行|艺龙)$/i.test(seller))continue
-  const price=Number(money[0].slice(1).replaceAll(',',''))
-  if(price<10||price>1e7||hotel.price&&price<hotel.price*0.12)continue
+  const {price,currency}=money[0]
+  if(hotel.currency&&hotel.currency!==currency)continue
+  if(currency==='CNY'&&price<10||price>1e7||hotel.price&&price<hotel.price*0.12)continue
   const name=lines.includes('官方网站')?'酒店官网':seller
   const prev=offers.get(name)
   if(prev&&(!prev.ad||ad))continue
@@ -23,7 +25,7 @@ export function sellerPrices(hotel,links,t){
   if(t&&party&&+party[1]!== (party[2]==='成人'?t.people:travelers(t)))continue
   if(t&&children&&+children[1]!==travelers(t)-t.people)continue
   if(t&&party&&party[2]==='成人'&&!children&&travelers(t)>t.people)continue
-  offers.set(name,{...hotel,price,seller:name,ad,detail,via:'Google 酒店',note:[name,'经 Google 酒店查询',ad?'推广展示':'',detail,'核对房型、儿童入住及税费'].filter(Boolean).join(' · ')})
+  offers.set(name,{...hotel,price,currency,seller:name,ad,detail,via:'Google 酒店',note:[name,'经 Google 酒店查询',ad?'推广展示':'',detail,'核对房型、儿童入住及税费'].filter(Boolean).join(' · ')})
  }
  return [...offers.values()]
 }

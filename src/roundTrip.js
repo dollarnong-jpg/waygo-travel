@@ -68,7 +68,7 @@ export function flightCosts(t,rates,now=Date.now()){
  const pending=split?directions.find(d=>!items.some(q=>legOf(q)===d)):undefined
  const tax=items.some(unpricedTax)
  const childEstimate=items.some(q=>familyFare(q,t)?.estimated)
- const estimate=!!(auto.length||childEstimate||tax||picked.some(q=>q.taxAdded!=null))
+ const estimate=!!(items.some(q=>q.reference)||auto.length||childEstimate||tax||picked.some(q=>q.taxAdded!=null))
  const sum=arr=>cents(arr.reduce((n,q)=>n+total(q,t),0))
  const legs=(split?directions:['往返']).map(direction=>{
   const quotes=items.filter(q=>(legOf(q)||'往返')===direction)

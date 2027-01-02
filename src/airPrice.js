@@ -27,3 +27,11 @@ export function identifyLeg(title,date,legLabel='去程'){
  if(!codes||times.length!==2||ids.length!==1||!/直飞|nonstop|non-stop/i.test(title)||/中转|经停|转机/.test(title))return {}
  return {from:codes[1],to:codes[2],number:ids[0][1]+ids[0][2],depart:times[0],arrive:times[1],date,legLabel}
 }
+
+// The timetable is a single passenger estimate. Its date is the requested
+// trip date, never a confirmation of availability on that date.
+export function referenceOffer(q){
+ return {...q,kind:1,unit:'adult',reference:true,
+  title:q.number.replaceAll('-',' → ')+' · '+q.from+' '+q.depart+' → '+q.to+' '+q.arrive,
+  note:'非指定日期 · 班期、余位及税费待核'}
+}

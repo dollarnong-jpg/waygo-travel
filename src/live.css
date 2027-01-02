@@ -118,3 +118,8 @@
 .official .partyPrice b,.pairPrice b{display:block;margin-top:4px;color:var(--accent)}
 .official .pairPrice{padding:12px 14px;border-radius:12px;background:white;margin:12px 0}
 .official .pairPrice small{display:block;margin:4px 0}
+.refAction,.refPair{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:6px 0;font-size:13px}
+.legRow .refAction{justify-content:flex-end}
+.refAction button:disabled{color:var(--muted);cursor:default}
+.refPair{margin:15px 0;overflow-wrap:anywhere}
+@media(max-width:610px){.legRow .refAction{justify-content:space-between}}

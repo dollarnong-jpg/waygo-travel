@@ -48,7 +48,7 @@ export default function Accounts(){
   <header><div className="wrap bar"><Brand href="./#home"/><span className="localStatus"><Monitor size={17}/>仅限本机</span></div></header>
   <main className="accounts wrap">
   <div className="accountHeading"><h1>平台登录中心</h1>
-   <p>在平台窗口登录或验证后，回到这里点击「启用」。</p></div>
+   <p>已启用的平台会自动复用本机资料。仅在平台要求时重新登录或验证。</p></div>
   <section className="accountActions">
    <div className="accountProgress"><ShieldCheck size={22}/><h3>已启用 <b>{enabled}</b> / {platforms.length} 家</h3>
    <progress aria-label="已启用平台比例" value={enabled} max={platforms.length}/>{flagged.length>0&&<span>{flagged.length} 家待验证</span>}</div>
@@ -60,7 +60,7 @@ export default function Accounts(){
    </div></>:<div className="row wrapline">
     {focus&&!flagged.includes(focus)&&<button className="primary" disabled={busy||info(focus).busy} onClick={()=>start([focus])}>打开{focus.cn||focus.name}</button>}
     {flagged.length>0&&<button className="primary" disabled={busy||info(flagged[0]).busy} onClick={()=>start(flagged)}>去验证 · {flagged[0].cn||flagged[0].name}{flagged.length>1?' 等 '+flagged.length+' 家':''}</button>}
-    <button className="chip" disabled={busy||!state.profiles.length||!pending.length} onClick={()=>start(pending)}>依次登录待处理平台</button><button className="chip" disabled={busy||!state.profiles.length} onClick={()=>start(platforms.slice(0,4))}>携程、去哪儿、美团、携程国际版</button></div>}
+    <button className="chip" disabled={busy||!state.profiles.length||!pending.length} onClick={()=>start(pending)}>依次登录待处理平台</button><button className="chip" disabled={busy||!state.profiles.length} onClick={()=>start(platforms.slice(0,4).filter(a=>pending.includes(a)))}>携程、去哪儿、美团、携程国际版</button></div>}
    <details><summary><LockKeyhole size={14}/>登录资料与隐私 <ChevronDown size={14}/></summary>
     <p>专用浏览器资料仅保存在这台 Mac 的当前用户目录。请只在官方窗口输入密码。启用后，查价时会使用该平台资料，平台可能要求再次验证。跳过只关闭窗口，清除会删除该平台的专用资料。</p>
    </details>
@@ -73,8 +73,8 @@ export default function Accounts(){
    return <section className="accountRow" key={a.id}>
    <div className="platformSymbol" data-type={a.types[0]}><Icon size={19}/></div>
    <div><b>{a.cn||a.name}</b>{a.cn&&<small>{a.name}</small>}</div><small className="platformTypes">{a.types.join(' · ')}</small>
-   <span className={'accountState '+(s.pending||flagged.includes(a)?'warn':s.enabled||s.busy||active===a?'ready':'')}>{active===a?'窗口已打开':s.busy?'查价中':s.pending?['','机票','酒店','门票','攻略','套餐'][s.pending]+' · 待验证':s.enabled?s.status||'已启用 · 待查价':'未启用'}</span>
-   <button className="chip" disabled={!!active||busy||s.busy||!!queue.length} onClick={()=>{window.scrollTo(0,0);start([a])}}>{s.pending?'去验证':s.enabled?'重新登录':'登录'} <ArrowUpRight size={13}/></button>
+   <span className={'accountState '+(s.pending||flagged.includes(a)?'warn':s.enabled||s.busy||active===a?'ready':'')}>{active===a?'窗口已打开':s.busy?'查价中':s.pending?['','机票','酒店','门票','攻略','套餐'][s.pending]+' · 待验证':s.enabled?s.status||'已启用 · 自动复用':'未启用'}</span>
+   <button className="chip" disabled={!!active||busy||s.busy||!!queue.length} onClick={()=>{window.scrollTo(0,0);start([a])}}>{s.pending?'去验证':s.enabled?'打开原站':'登录'} <ArrowUpRight size={13}/></button>
    <button className="clearProfile" aria-label={'清除'+a.name} disabled={busy||s.busy||!!active} onClick={async()=>{if(confirm('清除 '+a.name+' 的 Waygo 专用浏览器资料并停止复用？')){wait(true);await act('forget',a.id);wait(false)}}}><X size={16}/>清除</button>
   </section>})}
   </div>

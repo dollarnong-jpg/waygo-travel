@@ -9,7 +9,7 @@ import {inventory} from "./inventory.mjs"
 import {discover} from './discover.mjs'
 import {ages,travelers} from '../src/search.js'
 import {iata} from '../src/places.js'
-import {activities,hotels,price} from './extract.mjs'
+import {activities,hotels,price,listingPrice} from './extract.mjs'
 
 const fail=status=>({status,rows:[]})
 const result=rows=>rows.length?{status:'已返回',rows}:fail('未找到匹配项')
@@ -22,8 +22,8 @@ function matchingDates(values,t){
  })
 }
 export function blocked(url,body,status){
- if(/captcha|verify\.|\/sorry\/|challenge|verification/i.test(url)||/异常流量|安全验证|完成验证|人机验证|验证您是|浏览器验证|please complete the verification|unusual traffic|verify you are human|whaleguard|checking your browser|访问验证|安全检查/i.test(body.slice(0,800)))return '需要平台验证'
- if(status===401||/\/login|\/signin|passport\./i.test(url))return '需要登录'
+ if(/captcha|verify\.|\/sorry\/|challenge|verification/i.test(url.split(/[?#]/)[0])||/异常流量|安全验证|完成验证|人机验证|验证您是|浏览器验证|please complete the verification|unusual traffic|verify you are human|whaleguard|checking your browser|访问验证|安全检查/i.test(body.slice(0,800)))return '需要平台验证'
+ if(status===401||/\/login|\/signin|passport\./i.test(url.split(/[?#]/)[0]))return '需要登录'
  if(status===403||status===429||status===432)return '平台限制访问'
  if(status>=400)return '页面不可用'
 }
@@ -42,14 +42,15 @@ async function googleHotels(page,t,emit){
   if(actual.length!==ages(t).length||actual.some((label,i)=>ages(t)[i]<2?!/0\s*-\s*1/.test(label):Number(label)!==ages(t)[i]))return fail('儿童年龄未匹配')
  }
  const quotes=await page.locator('a[aria-label][href*="/travel/hotels/entity/"],a[aria-label][href*="/travel/search?"]').evaluateAll(links=>links.flatMap(el=>{
-  const match=el.ariaLabel?.match(/^(.+?) - 价格 [¥￥]([\d,]+) 起/)
+  const match=el.ariaLabel?.match(/^(.+?) - 价格 (.+?) 起/)
   if(!match||!el.getClientRects().length)return []
   const detail=Array.from(document.querySelectorAll('a[data-suffix="/prices"]')).find(a=>a.ariaLabel==='查看'+match[1]+'的价格')
   const url=new URL(detail?.href||el.href)
   for(const k of ['ved','ei','authuser','sa'])url.searchParams.delete(k)
-  return [{title:match[1],price:Number(match[2].replaceAll(',','')),currency:'CNY',basis:'每晚参考价',unit:'night',note:'核对房型与税费',url:url.href}]
+  return [{title:match[1],raw:match[2],basis:'每晚参考价',unit:'night',note:'核对房型与税费',url:url.href}]
  }))
- const rows=quotes.length?quotes.filter((q,i)=>q.price>0&&quotes.findIndex(r=>r.title===q.title)===i):hotels(await text(page))
+ const parsed=quotes.map(({raw,...q})=>({...q,...listingPrice(raw)})).filter(q=>q.price>0)
+ const rows=parsed.length?parsed.filter((q,i)=>parsed.findIndex(r=>r.title===q.title)===i):hotels(await text(page))
  if(t.rooms>1)for(const row of rows)row.note='单间展示价，需核对分房与总价'
  const clean=list=>list.filter(q=>q.currency!=='CNY'||q.price>=10)
  emit?.(clean(rows))
@@ -186,7 +187,7 @@ export async function lookup(page,p,t,emit){
   await page.waitForFunction(()=>/Original price|Free cancellation|Mobile ticket|Extended validity/.test(document.body.innerText),null,{timeout:7500}).catch(()=>{})
   return result(activities(await text(page)))
  }
- if(p.kind===4&&(!body.trim()||/登录后查看|登录后即可/.test(body)))return fail('需要登录或验证')
+ if(p.kind===4&&/登录后查看|登录后即可/.test(body))return fail('需要登录')
  if(p.kind===4)return guide(page,p,t)
  return cards(page,p,t,body)
 }

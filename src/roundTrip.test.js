@@ -59,3 +59,20 @@ test('两程均有独立儿童价时，预算按年龄逐一加总',()=>{
  assert.equal(t.amount,3150)
  assert.equal(t.lines[0].childEstimate,false)
 })
+
+import {referenceOffer} from './airPrice.js'
+test('时刻表仅手动选用后按人计入预估，替换一程不重复收费',()=>{
+ const refs=[out,back].map((q,i)=>referenceOffer({...q,scope:i?'connection':'flight',name:'12Go',
+  number:i?'AB200-AB300':'AB100',depart:'09:30',arrive:'12:00',basis:'时刻表单程参考价'}))
+ assert.equal(check([],refs).amount,null)
+ const first=saveOffer([],picked(refs[0],1))
+ assert.equal(check(first,refs).lines[0].pending,'返程')
+ const both=saveOffer(first,picked(refs[1],2))
+ assert.equal(check(both,refs).amount,4800)
+ assert.equal(check(both,refs).confirmed,0)
+ assert.match(refs[1].title,/AB200 → AB300/)
+ const noKids=budget({...trip,childAges:[],offers:both},{CNY:1})
+ assert.equal(noKids.amount,2400)
+ assert.ok(noKids.estimated)
+ assert.equal(check(saveOffer(both,picked({...back,price:400},3)),refs).amount,3600)
+})

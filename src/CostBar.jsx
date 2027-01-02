@@ -24,7 +24,7 @@ export function LegDetails({flight,t,fmt,report=false}){
     <strong>{leg.value==null?'待补价':fmt(leg.value)}</strong>
    </div>
    {leg.quotes.map((q,i)=><div key={i}>
-    <small>{leg.automatic?'自动匹配':q.booked?'已预约':'已选'} · {platformCN(q.name)} {q.number||q.title}
+    <small>{q.reference?'时刻表暂估 · 非指定日期':leg.automatic?'自动匹配':q.booked?'已预约':'已选'} · {q.name==='12Go'?'12Go':platformCN(q.name)} {q.number||q.title}
      {q.taxAdded!=null?' · 同班税费暂估 '+fmt(q.taxAdded)+' / 成人':''}</small>
     {q.unit==='adult'&&<small className="passengers">{fareText(q,t,fmt).split(' · ').map((part,i)=><span key={i} className="farePart">{part}</span>)}</small>}
     {q.unit==='child'&&<small>儿童 {fmt(q.price)} × {t.childAges.length}</small>}

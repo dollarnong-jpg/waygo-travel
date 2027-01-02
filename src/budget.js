@@ -9,7 +9,7 @@ export function budget(t,rates,now=Date.now()){
   if(kind===1)return flightCosts(t,rates,now)
   const name=categories[kind],items=saved.filter(q=>q.kind===kind)
   if(items.length){
-   const estimate=kind===2&&items.some(q=>stayCost(q,t).estimate)
+   const estimate=kind===2&&items.some(q=>stayCost(q,t).estimate||!q.booked&&/参考价/.test(q.basis||q.memo))
    const stay=kind===2&&items.length===1?stayCost(items[0],t):undefined
    return {name,kind,stay,value:cents(items.reduce((sum,q)=>sum+total(q,t),0)),estimate,note:'已选 '+items.length+' 项'}
   }

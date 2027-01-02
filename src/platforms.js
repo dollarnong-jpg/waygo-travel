@@ -24,3 +24,11 @@ export const platforms=[
 export const providerAccount=name=>platforms.find(a=>a.name===name||a.id==='google'&&name.startsWith('Google '))
 export const localService='http://127.0.0.1:47431'
 export const accountsURL=localService+'/?accounts'
+
+// Only explicit access gates need an account action. Navigation, missing
+// prices, and a pending/closed verification window are not new challenges.
+export function accountAction(status){
+ if(/^需要(平台)?验证|^需要登录或验证|^平台要求再次验证/.test(status))return '去验证'
+ if(/^需要登录|^请登录/.test(status))return '去登录'
+ return ''
+}

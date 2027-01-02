@@ -3,7 +3,7 @@ import {city} from '../src/places.js'
 import {town} from '../src/geography.js'
 import {ages,travelers} from '../src/search.js'
 import {days} from '../src/core.js'
-import {price} from './extract.mjs'
+import {price,listingPrice} from './extract.mjs'
 export const selectors={
  '美团':'.hotel-item,.poi-item,.hotel-card,[class*=hotelItem],[class*=hotel-card],.list-item',
  '携程旅行':'[class*=hotelCard],[class*=hotel-card],[class*=hotelItem],.list-card,.hotel-card,[data-testid=hotel-card]',
@@ -17,12 +17,12 @@ const normalize=s=>s.normalize('NFKD').replace(/[\u0300-\u036f\s]/g,'').toLowerC
 export function checkStay(t,header){
  const aliases=[t.to,t.to.replace(/市$/,''),city(t.to)?.en,town(t.to)?.en].filter(Boolean)
  if(!aliases.some(n=>normalize(header).includes(normalize(n))))return '原站目的地未匹配'
- const cleaned=header.replace(/(\d+)\s*月\s*(\d+)\s*日/g,'$1月$2日')
+ const cleaned=header.replace(/(\d{1,2})月(\d{1,2})日\s*(?:至|到|[-–—])\s*(\d{1,2})日/g,'$1月$2日至$1月$3日').replace(/(\d+)\s*月\s*(\d+)\s*日/g,'$1月$2日')
  if(!matchesDate(cleaned,t.start)||!matchesDate(cleaned,t.end))return '需确认入住和退房日期'
  const adults=header.match(/(\d+)\s*(?:位|名|个)?\s*(?:成人|大人|adults?)/i)
  const kids=header.match(/(\d+)\s*(?:位|名|个)?\s*(?:儿童|孩子|小孩|children|child)/i)
- const rooms=header.match(/(\d+)\s*(?:间|rooms?)/i)
- const guests=header.match(/(\d+)\s*(?:位|名|个)?\s*(?:房客|人入住|住客|guests?)/i)
+ const rooms=header.match(/(\d+)\s*(?:间(?!\s*卧室)|rooms?)/i)
+ const guests=header.match(/(\d+)\s*(?:位|名|个)?\s*(?:房客|人入住|住客|客人|guests?)/i)
  if(rooms&&+rooms[1]!==t.rooms||adults&&+adults[1]!==t.people||kids&&+kids[1]!==ages(t).length||guests&&+guests[1]!==travelers(t))return '原站房间或入住人数不符'
  return ''
 }
@@ -82,6 +82,24 @@ async function submitCity(page,p,t){
  }
  await page.locator(selectors[p.name]).first().waitFor({timeout:5600}).catch(()=>{})
 }
+// Match the amount explicitly tied to the requested night count. Ignore
+// crossed-out prices, pay-later instalments and the separate per-night line.
+export function rentalRows(t,cards){
+ const nights=days(t)-1
+ if(t.rooms!==1)return []
+ const rows=[]
+ for(const {title,path,text} of cards){
+  if(!title||!/^\/rooms\/\d+$/.test(path))continue
+  const line=text.split('\n').map(v=>v.match(/^\s*([^/]+?)\s*\/\s*(\d+)\s*(?:晚|nights?)(?:\s*[,，].*)?\s*$/i)).find(Boolean)
+  if(!line||Number(line[2])!==nights)continue
+  const amount=listingPrice(line[1])
+  if(!amount||rows.some(r=>r.path===path))continue
+  const url=new URL('https://www.airbnb.com'+path)
+  url.search=new URLSearchParams({check_in:t.start,check_out:t.end,adults:t.people,children:ages(t).filter(n=>n>=2).length,infants:ages(t).filter(n=>n<2).length})
+  rows.push({...amount,title,path,url:url.href,unit:'all',basis:nights+' 晚展示总价',note:'整段住宿总价，请核对房源、儿童政策和税费'})
+ }
+ return rows
+}
 export async function directHotels(page,p,t,auto,blocked){
  const selector=selectors[p.name]
  if(!selector)return failure('暂无该平台酒店列表')
@@ -90,14 +108,30 @@ export async function directHotels(page,p,t,auto,blocked){
    const inputs=Array.from(document.querySelectorAll('input')).filter(e=>e.getClientRects().length&&['text','search','date'].includes(e.type)&&!/user|mobile|phone|login|pass|账号|密码|手机/i.test(e.name+' '+e.placeholder)).slice(0,9)
    return document.body.innerText.slice(0,450)+' '+inputs.map(e=>e.value).join(' ')
   })
-  return blocked(page.url(),header,200)||checkStay(t,header)
+  const search=p.name==='爱彼迎'?header.split('筛选条件')[0]:header
+  return blocked(page.url(),header,200)||checkStay(t,search)
+ }
+ // Rental search criteria may load several seconds after the empty shell.
+ if(p.name==='爱彼迎'&&auto){
+  await page.locator(selector).locator('[data-testid="price-availability-row"]').first().waitFor({timeout:8200}).catch(()=>{})
  }
  let problem=await inspect()
- if(auto&&!/登录|验证|限制/.test(problem)&&(problem||!await page.locator(selector).count())){
+ if(auto&&p.name!=='爱彼迎'&&!/登录|验证|限制/.test(problem)&&(problem||!await page.locator(selector).count())){
   await submitCity(page,p,t).catch(()=>{})
   problem=await inspect()
  }
  if(problem)return failure(problem)
+ if(p.name==='爱彼迎'){
+  if(t.rooms!==1)return failure('请在原站确认多间房源')
+  const locator=page.locator(selector)
+  const cards=await locator.evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).slice(0,30).map(el=>({
+   title:el.querySelector('[data-testid="listing-card-name"]')?.innerText?.trim(),
+   path:el.querySelector('a[href*="/rooms/"]')?.pathname,
+   text:el.querySelector('[data-testid="price-availability-row"]')?.innerText||''
+  })))
+  const rows=rentalRows(t,cards)
+  return rows.length?{rows,status:'已返回'}:failure('未读到匹配晚数的总价')
+ }
  const cards=await page.locator(selector).evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).slice(0,30).map(el=>{
   const title=el.querySelector('h2,h3,h4,[data-testid=title],[data-selenium=hotel-name],[itemprop=name],[class*=hotelName],[class*=hotel-name],[class*=hotel_name],.poi-name,.name')?.innerText||el.innerText.split('\n')[0]
   const amounts=[...el.querySelectorAll('[class*="price" i],[data-testid*="price" i],[data-selenium*="price" i],strong')].filter(e=>{
@@ -109,6 +143,6 @@ export async function directHotels(page,p,t,auto,blocked){
   return {title,values,basis:el.innerText.slice(-190)}
  }))
  const rows=hotelRows(t,cards)
- if(!rows.length&&await page.getByText(/登录查看|登录后查看|立即登录|登录享|查看会员价|登录看价|Sign in to see/i).count())return failure('需要登录核对房价')
+ if(!rows.length&&await page.getByText(/登录(后|后才可|才能)?(查看房价|看价)|Sign in to see (room )?(rates|prices)/i).first().isVisible())return failure('需要登录核对房价')
  return rows.length?{status:'已返回',rows}:failure('未读到可核对的房价')
 }

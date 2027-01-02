@@ -1,7 +1,7 @@
 import './directServer.mjs'
 import {packages,packageSources} from './packages.mjs'
 import {translate} from './translation.mjs'
-import {acquire,connected,manage,noteResult,revision} from './accounts.mjs'
+import {acquire,connected,manage,noteResult,revision,profileVersion} from './accounts.mjs'
 import {localService} from '../src/platforms.js'
 import {remember,history} from './recent.mjs'
 import {verifyFlight} from './verify.mjs'
@@ -50,7 +50,7 @@ function queue(){
     }
     page=await session.newPage()
     page.setDefaultTimeout(4200)
-    return await lookup(page,p,t,emit)
+    return {...await lookup(page,p,t,emit),reused:!!lease.profile}
    }catch(err){
     if(err.message==='login')return {status:'正在登录，完成后请重新查价',rows:[]}
     return {status:err.name==='TimeoutError'||/closed/.test(err.message)?'查询超时':'暂时无法连接',rows:[]}
@@ -67,7 +67,8 @@ function check(t){
  return str(t.from)&&str(t.to)&&typeof t.keyword==='string'&&t.keyword.length<=90&&date(t.start)&&date(t.end)&&days(t)>=2&&days(t)<=91&&Number.isInteger(t.people)&&t.people>=1&&t.people<=16&&Number.isInteger(t.rooms)&&t.rooms>0&&t.rooms<=t.people&&validAges(t)&&t.childAges.length<=16
 }
 function query(p,t,refresh,notify){
- const key=JSON.stringify([p.kind,p.name,t])
+ const version=profileVersion(p.name)
+ const key=JSON.stringify([p.kind,p.name,t,version])
  for(const [k,job] of jobs)if(job.expires<Date.now())jobs.delete(k)
  const old=jobs.get(key)
  if(old&&(!refresh||Date.now()-old.created<4000||!old.finished)){
@@ -86,7 +87,7 @@ function query(p,t,refresh,notify){
   if(!r.refs?.length&&job.partial?.refs)r={...r,refs:job.partial.refs,status:'已读取部分单程参考价'}
   if(!r.rows.length&&job.partial?.rows.length)r={...r,rows:job.partial.rows,status:'商户明细未完整返回'}
   delete job.partial
-  noteResult(p,r)
+  if(version===profileVersion(p.name))noteResult(p,r)
   remember(p,t,r)
   job.finished=true;job.expires=Date.now()+(r.rows.length||r.routes?.length||r.refs?.length?600000:p.kind===1?20000:90000)
   return r
@@ -109,7 +110,7 @@ async function handle(req,res){
  }
  if(req.method==='OPTIONS')return res.writeHead(204).end()
  if(req.method==='GET'&&req.url==='/health'){
-  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({service:'waygo',version:4,revision}))
+  return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({service:'waygo',version:5,revision}))
  }
  if(req.method==='GET'){
   const pathname=req.url.split('?')[0]
@@ -128,7 +129,6 @@ async function handle(req,res){
  }
  if(req.url==='/accounts'){
   const result=await manage(chromium,data)
-  if(!result.error&&['save','forget'].includes(data.action))jobs.clear()
   return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result))
  }
  const t={...criteria(data),keyword:data.kind===3?(data.keyword??''):''}
@@ -137,6 +137,7 @@ async function handle(req,res){
  if(req.url==='/lookup'&&data.only){
   const target=list.find(p=>p.name===data.only)
   if(!target)return res.writeHead(400).end()
+  if(Number.isFinite(data.since)&&profileVersion(target.name)<=data.since)return res.writeHead(200).end()
   list.splice(0,list.length,target)
  }
  // Scope an explicit airport to flight lookups only, retaining the destination for other searches.

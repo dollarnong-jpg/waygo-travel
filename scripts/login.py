@@ -17,6 +17,11 @@ def loaded():
 def stop():
     if loaded():
         subprocess.run(['launchctl','bootout',domain+'/'+label],check=True)
+        # bootout may return before launchd releases the old service label.
+        for _ in range(50):
+            if not loaded():
+                break
+            time.sleep(0.1)
 
 def healthy():
     try:
@@ -107,7 +112,13 @@ config={'Label':label,'ProgramArguments':['/bin/zsh',str(runtime/'start.command'
         'KeepAlive':{'SuccessfulExit':False},'ThrottleInterval':30,
         'StandardErrorPath':str(base/'service.log')}
 plist.write_bytes(plistlib.dumps(config))
-subprocess.run(['launchctl','bootstrap',domain,str(plist)],check=True)
+for attempt in range(4):
+    result=subprocess.run(['launchctl','bootstrap',domain,str(plist)],capture_output=True)
+    if result.returncode==0 or loaded():
+        break
+    if result.returncode!=5 or attempt==3:
+        sys.exit(result.stderr.decode(errors='replace'))
+    time.sleep(1)
 for i in range(20):
     time.sleep(0.5)
     if healthy() and loaded():

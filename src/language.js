@@ -9,7 +9,8 @@ const labels=new Map([
  ['Air China','中国国际航空'],['Thai Airways','泰国国际航空'],['Thai AirAsia','泰国亚洲航空'],['AirAsia','亚洲航空'],
  ['BTS','轻轨'],['MRT','地铁'],['Cubic Hotel Pratunam','水门立方酒店'],['lebua at State Tower','莲花大酒店（国家大厦）']
 ])
-export const platformCN=name=>labels.get(name)||name
+const namesLower=new Map([...labels].map(([name,cn])=>[name.toLowerCase(),cn]))
+export const platformCN=name=>namesLower.get(String(name).toLowerCase())||name
 const terms=[
  ['Royal Thai Cooking Class','皇家泰式烹饪课'],['Cooking Class','烹饪课'],['Food Tour','美食之旅'],['City Tour','城市观光'],['Walking Tour','徒步游览'],['Airport Transfer','机场接送'],['Dinner Cruise','晚餐游船'],['Round Trip','往返'],['Longtail Boat','长尾船'],['Grand Palace','大皇宫'],['Admission Ticket','入场门票'],['Observation Deck','观景台'],
  ['Bangkok Grand Palace and Emerald Buddha','曼谷大皇宫与玉佛寺'],['Bangkok Canal Tours','曼谷运河游'],
@@ -22,7 +23,7 @@ const terms=[
 ].sort((a,b)=>b[0].length-a[0].length)
 export function glossary(value){
  const s=String(value||'')
- if(labels.has(s))return labels.get(s)
+ if(platformCN(s)!==s)return platformCN(s)
  return terms.reduce((t,[en,cn])=>t.replace(new RegExp('\\b'+en+'\\b','gi'),cn),s)
 }
 export const needsChinese=s=>/[a-zA-Z]{4,}|[a-z]{2,}|[\u0e00-\u0e7f\u3040-\u30ff\uac00-\ud7af\u0400-\u052f\u0600-\u06ff\u0900-\u097f\u0370-\u03ff]/.test(s)
@@ -41,7 +42,7 @@ export function usableTranslation(s,value){
  return !/(.{2,12})\1{3,}|([^\d])\2{6,}/u.test(compact)
 }
 function cached(s){
- if(labels.has(s))return labels.get(s)
+ if(platformCN(s)!==s)return platformCN(s)
  if(memory.has(s))return memory.get(s)
  try{
   const key='wg.zh.'+s,value=sessionStorage.getItem(key)

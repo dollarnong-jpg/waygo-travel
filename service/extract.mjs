@@ -1,9 +1,16 @@
 export function price(text){
- const m=/^(?:起价\s*|from\s*)?(HK\$|US\$|CNY|RMB|CN¥|USD|HKD|THB|SGD|EUR|GBP|JPY|¥|￥|€|£|฿|\$)\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?:\s*(?:起|起价|\/人|\/晚|每晚|每人))?$/i.exec(text.trim())
+ const m=/^(?:起价\s*|from\s*)?(HK\$|US\$|CNY|RMB|CN¥|USD|HKD|THB|SGD|MYR|IDR|INR|KRW|AUD|NZD|CAD|CHF|PHP|VND|TWD|EUR|GBP|JPY|¥|￥|€|£|฿|\$)\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?:\s*(?:起|起价|\/人|\/晚|每晚|每人))?$/i.exec(text.trim())
  if(!m)return null
  const currency=({'HK$':'HKD','US$':'USD','€':'EUR','£':'GBP','฿':'THB','CN¥':'CNY','￥':'CNY','¥':'CNY','$':'USD',RMB:'CNY'})[m[1].toUpperCase()]||m[1].toUpperCase()
  const value=Number(m[2].replaceAll(',','')+'.'+(m[3]||0))
  return value>0&&value<1e8?{price:value,currency}:null
+}
+// Some sites display a local currency even with curr=CNY. A bare dollar
+// sign does not identify which dollar currency the provider is quoting.
+export function listingPrice(text){
+ const raw=text.trim().replace(/^(?:[$¥￥€£฿]\s*)?([\d,.]+)\s+([A-Z]{3})$/, '$2 $1')
+ if(/^\$/.test(raw))return null
+ return price(raw)
 }
 const lines=s=>s.split('\n').map(v=>v.trim()).filter(Boolean)
 function distinct(rows){
@@ -15,8 +22,8 @@ export function hotels(body){
  let start=a.findIndex(v=>/[\d,]+\s*个结果/.test(v))
  if(start<0)return []
  for(let i=start+2;i<a.length;i++){
-  const p=price(a[i])
-  if(!p||p.currency!=='CNY'||!a.slice(i+1,i+9).some(v=>/酒店|设施|客房/.test(v)))continue
+  const p=listingPrice(a[i])
+  if(!p||!a.slice(i+1,i+9).some(v=>/酒店|设施|客房/.test(v)))continue
   let name=a[i-1]
   const full=a.slice(i+1,i+9).find(v=>v.includes('的设施'))
   if(full)name=full.split('的设施')[0].replace(/（[^）]*星级酒店）$/,'')
@@ -41,8 +48,8 @@ export function activities(body){
 export function flightRows(body){
  const a=lines(body),rows=[]
  for(let i=1;i<a.length;i++){
-  const p=price(a[i])
-  if(!p||p.currency!=='CNY')continue
+  const p=listingPrice(a[i])
+  if(!p)continue
   const prev=a.slice(Math.max(0,i-20),i)
   const times=prev.filter(v=>/\d{1,2}:\d\d/.test(v))
   if(times.length<2)continue
