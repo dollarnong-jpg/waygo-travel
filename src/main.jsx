@@ -4,6 +4,7 @@ import Accounts from './Accounts'
 import {localService,accountsURL} from './platforms'
 import React,{useEffect,useState,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
+import {startOfToday,startOfMonth} from 'date-fns'
 import {DayPicker} from 'react-day-picker'
 import {zhCN} from 'react-day-picker/locale'
 import 'react-day-picker/style.css'
@@ -19,16 +20,18 @@ import Workspace from './workspace'
 import './style.css'
 import './edition.css'
 const tabs=[Compass,Plane,BedDouble,Ticket,BookOpen]
-const today=iso(new Date())
-const initial={from:'上海',to:'东京',start:shift(today,30),end:shift(today,34),people:2,rooms:1,childAges:[]}
+const initialDay=iso(new Date())
+const initial={from:'上海',to:'东京',start:shift(initialDay,30),end:shift(initialDay,34),people:2,rooms:1,childAges:[]}
 function useLocal(key,init){
  const [v,set]=useState(()=>{try{return JSON.parse(localStorage.getItem('waygo.'+key))??init}catch{return init}})
  useEffect(()=>{try{localStorage.setItem('waygo.'+key,JSON.stringify(v))}catch{alert('浏览器存储空间不足，请先导出攻略。')}},[v])
  return [v,set]
 }
 function Picker({v,change,close}){
+ const [today]=useState(startOfToday)
+ const firstMonth=startOfMonth(today)
  let [range,set]=useState({from:asDate(v.start),to:asDate(v.end)})
- return <div className="picker"><DayPicker locale={zhCN} mode="range" selected={range} onSelect={(r,d)=>{if(range?.to||!range?.from||d<=range.from)set({from:d});else set({from:range.from,to:d})}} defaultMonth={asDate(v.start)} disabled={{before:new Date(today+'T00:00:00')}} numberOfMonths={window.innerWidth>=790?2:1} showOutsideDays={false}/><div className="row between"><span>{range?.to?days({start:iso(range.from),end:iso(range.to)})+' 天行程':'选择返程日期'}</span><button className="primary small" disabled={!range?.to || (range.to-range.from)>90.1*86400000} onClick={()=>{change({start:iso(range.from),end:iso(range.to)});close()}}>{range?.to&&(range.to-range.from)>90.1*86400000?'最多 90 晚':'确定'}</button></div></div>
+ return <div className="picker"><DayPicker locale={zhCN} mode="range" selected={range} onSelect={(r,d)=>{if(range?.to||!range?.from||d<=range.from)set({from:d});else set({from:range.from,to:d})}} defaultMonth={firstMonth} startMonth={firstMonth} today={today} disabled={{before:today}} numberOfMonths={window.innerWidth>=790?2:1} showOutsideDays={false}/><div className="row between"><span>{range?.to?days({start:iso(range.from),end:iso(range.to)})+' 天行程':'选择返程日期'}</span><button className="primary small" disabled={!range?.to || (range.to-range.from)>90.1*86400000} onClick={()=>{change({start:iso(range.from),end:iso(range.to)});close()}}>{range?.to&&(range.to-range.from)>90.1*86400000?'最多 90 晚':'确定'}</button></div></div>
 }
 function SearchBox({value:v,setValue,run,compact=false,tab,setTab}){
  const [open,pop]=useState(''),[error,warn]=useState(''),ref=useRef()
@@ -38,7 +41,7 @@ function SearchBox({value:v,setValue,run,compact=false,tab,setTab}){
  function location(k,label,Icon){
   return <Location field={k} {...{label,Icon,v,change,open,pop,close}}/>
  }
- function submit(){if(!validAges(v)){pop('guests');return}let from=v.from.trim(),to=v.to.trim();if(!from||!to||from===to&&tab===1)return warn('请填写有效的出发地和目的地');if(v.start<today||days(v)<2)return warn('请重新选择出行日期');close();run({...v,from,to},tab)}
+ function submit(){if(!validAges(v)){pop('guests');return}let from=v.from.trim(),to=v.to.trim();if(!from||!to||from===to&&tab===1)return warn('请填写有效的出发地和目的地');if(v.start<iso(new Date())||days(v)<2)return warn('请重新选择出行日期');close();run({...v,from,to},tab)}
  return <div className={'searchBox '+(compact?'compact':'')} ref={ref}>
  {!compact&&<div className="tabs">{tabs.map((Icon,i)=><button className={tab===i?'active':''} key={i} onClick={()=>{setTab(i);close()}}><Icon size={20}/>{i===0?'自由行':categories[i]}</button>)}</div>}
  <div className="fields">

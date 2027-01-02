@@ -37,7 +37,12 @@
 .primary:hover{background:var(--deep)}
 .chip:hover,.arrows button:not(.allGuides):hover,.round:hover{background:#d9f0e9;color:var(--deep)}
 .popover,dialog{border-radius:18px;box-shadow:0 16px 55px #0e29272b,0 1px 6px #0b35360d}
-.rdp-root{--rdp-range_middle-background-color:var(--tint)}
+.rdp-root{--rdp-range_middle-background-color:var(--tint);--rdp-nav_button-width:40px;--rdp-nav_button-height:40px;--rdp-nav_button-disabled-opacity:.3}
+/* Keep the field label's flex sizing out of the calendar navigation. */
+.calendar .rdp-caption_label{flex:none;align-self:center;font-size:16px;color:inherit}
+.calendar .rdp-nav{z-index:2;gap:4px}
+.calendar .rdp-nav button{border:1px solid var(--line);border-radius:50%}
+.calendar .rdp-nav button:enabled:not([aria-disabled="true"]):is(:hover,:focus-visible){background:var(--tint)}
 /* Scenic cover and search */
 .hero{position:relative;isolation:isolate;display:grid;color:white}
 .scenery{position:absolute;inset:0 0 76px;z-index:-1;overflow:hidden;background:#264e52}
